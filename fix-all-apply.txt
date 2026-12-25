@@ -1,0 +1,985 @@
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { DashboardHomePage } from './pages/DashboardHomePage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+import { EligibilityPage } from './pages/EligibilityPage';
+import { HostPanelPage } from './pages/HostPanelPage';
+import { CardOfferPage } from './pages/CardOfferPage';
+
+const AppRoutes: React.FC = () => {
+  const { loading } = useAuth();
+  const location = useLocation();
+
+  if (loading && location.pathname !== '/') {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">Loading CardCompass Dashboard...</div>;
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/dashboard" element={<AIAssistantPage />} />
+      <Route path="/assistant" element={<AIAssistantPage />} />
+      <Route path="/overview" element={<DashboardHomePage />} />
+      <Route path="/explore" element={<ExploreCategoriesPage />} />
+      <Route path="/eligibility" element={<EligibilityPage />} />
+      <Route path="/recommendations" element={<RecommendationsPage />} />
+      <Route path="/compare" element={<CompareCardsPage />} />
+      <Route path="/finder" element={<AICardFinderPage />} />
+      <Route path="/saved" element={<SavedCardsPage />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/host" element={<HostPanelPage />} />
+      <Route path="/apply/:slug" element={<CardOfferPage />} />
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import {
+  Bookmark,
+  GitCompare,
+  ExternalLink,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ShieldCheck,
+  Gift,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+export const RecommendationCard: React.FC<{
+  card: CreditCard;
+  rank?: number;
+  onViewDetails?: (card: CreditCard) => void;
+}> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  const [eligOpen, setEligOpen] = useState(false);
+  const [age, setAge] = useState(24);
+  const [salary, setSalary] = useState(30000);
+  const [eligChecked, setEligChecked] = useState(false);
+
+  const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+  const minAge = card.minAge ?? 21;
+  const maxAge = card.maxAge ?? 65;
+  const minSal = card.minSalaryNumeric ?? 0;
+
+  const evaluateQuickEligibility = () => {
+    if (age < minAge || age > maxAge) {
+      return { ok: 'no', msg: `Requires age between ${minAge} and ${maxAge} years.` };
+    }
+    if (card.slug === 'hdfc-upi-rupay') {
+      return { ok: 'verify', msg: 'Available only for existing HDFC Bank credit cardholders.' };
+    }
+    if (minSal > 0) {
+      if (salary >= minSal) {
+        return { ok: 'yes', msg: `You meet the age (${minAge}–${maxAge}) and ₹${minSal.toLocaleString('en-IN')}+ monthly salary criteria!` };
+      }
+      return { ok: 'no', msg: `Requires ₹${minSal.toLocaleString('en-IN')}+ monthly salary.` };
+    }
+    return {
+      ok: 'verify',
+      msg: `Age (${minAge}–${maxAge}) looks good! Exact salary threshold is not published — verify on official bank page.`,
+    };
+  };
+
+  const quickResult = eligChecked ? evaluateQuickEligibility() : null;
+
+  return (
+    <div
+      className={`rounded-3xl border bg-white p-5 sm:p-6 transition-all duration-200 hover:shadow-md ${
+        rank === 1 ? 'border-blue-300 shadow-sm ring-1 ring-blue-100' : 'border-slate-200'
+      }`}
+    >
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-4 space-y-3.5">
+          {rank === 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5" /> #1 Best Match
+            </span>
+          )}
+
+          <CreditCardVisual card={card} />
+
+          {userCashback > 0 && (
+            <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-emerald-900">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                <Gift className="h-4 w-4 text-emerald-600 shrink-0" />
+                User Cashback Bonus
+              </span>
+              <span className="text-sm font-extrabold text-emerald-700">₹{userCashback}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => toggleSaveCard(card)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                saved ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-blue-600' : ''}`} />
+              {saved ? 'Saved' : 'Save'}
+            </button>
+
+            <button
+              onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                inCompare ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              {inCompare ? 'Compared' : 'Compare'}
+            </button>
+
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="col-span-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-200 transition"
+              >
+                Full Details &amp; Benefits
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">{card.bankName}</p>
+              <h3 className="text-xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h3>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {card.categories.slice(0, 3).map((cat) => (
+                  <span key={cat} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    {cat.replace(' Credit Cards', '')}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-navy-900 px-4 py-2 text-center text-white">
+                <p className="text-xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] text-blue-200 mt-0.5">Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <p className="rounded-2xl bg-blue-50/70 border border-blue-100 px-3.5 py-2.5 text-xs sm:text-sm text-navy-900">
+              <strong className="text-blue-700">Why it fits: </strong>{card.whyRecommended}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Joining / Annual Fee</p>
+              <p className="font-bold text-navy-900 mt-0.5">{card.annualFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Age Requirement</p>
+              <p className="font-bold text-navy-900 mt-0.5">{minAge} – {maxAge} yrs</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Min Salary / Income</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.minSalaryText || card.eligibility || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">CIBIL &amp; Docs</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.cibilRequirement || '750+ recommended'}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-xs space-y-1">
+            <p className="font-bold text-navy-900">Card Cashback &amp; Rewards</p>
+            <p className="text-slate-600 leading-relaxed">{card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}</p>
+            <p className="text-[11px] text-slate-500 pt-1">
+              <strong>Documents:</strong> {card.documentsRequired || 'PAN Card, Aadhaar, Salary Slip / ITR'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setEligOpen(!eligOpen)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-100 transition"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                Check My Eligibility for {card.cardName}
+              </span>
+              {eligOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {eligOpen && (
+              <div className="border-t border-slate-200 bg-white p-3.5 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Your Age</label>
+                    <input
+                      type="number"
+                      min={18}
+                      max={80}
+                      value={age}
+                      onChange={(e) => { setAge(Number(e.target.value) || 18); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Monthly Salary (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={salary}
+                      onChange={(e) => { setSalary(Number(e.target.value) || 0); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEligChecked(true)}
+                    className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                  >
+                    Check Now
+                  </button>
+                </div>
+
+                {quickResult && (
+                  <div
+                    className={`flex items-start gap-2 rounded-xl p-2.5 text-xs font-medium ${
+                      quickResult.ok === 'yes'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : quickResult.ok === 'no'
+                        ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                        : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    }`}
+                  >
+                    {quickResult.ok === 'yes' ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{quickResult.msg}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Every Card's Apply Now Opens the WhatsApp + OTP Offer Page (/apply/:slug) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="text-[11px]">Verified: {card.lastVerifiedDate}</span>
+            <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+              <a
+                href={card.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 rounded-xl bg-blue-50 px-3.5 py-2 font-semibold text-blue-700 hover:bg-blue-100 transition"
+              >
+                Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <Link
+                to={`/apply/${card.slug}`}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 transition"
+              >
+                Apply Now <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/CardOfferPage.tsx=====
+import React, { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { cardsAPI } from '../services/api';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from '../components/CreditCardVisual';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Info,
+  Loader2,
+  ShieldCheck,
+  Plane,
+  Gift,
+  Coins,
+  BadgeCheck,
+} from 'lucide-react';
+
+const LINKZIP_AND_AFFILIATE_FALLBACKS: Record<string, string> = {
+  'federal-scapia': 'https://linkzip.in/efk86q',
+  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
+  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
+  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
+  'sbi-flipkart': 'https://linkzip.in/e91df7',
+  'sbi-cashback-card': 'https://linkzip.in/92gv00',
+  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
+  'indusind-tiger': 'https://linkzip.in/qg5719',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+};
+
+const isMeaningful = (val?: string) =>
+  Boolean(val && val !== 'Not verified' && !val.toLowerCase().startsWith('none') && !val.toLowerCase().startsWith('not applicable'));
+
+export const CardOfferPage: React.FC = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const [card, setCard] = useState<CreditCard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [phone, setPhone] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [demoNotice, setDemoNotice] = useState('');
+  const [verifiedUrl, setVerifiedUrl] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [whyWhatsappOpen, setWhyWhatsappOpen] = useState(false);
+  const [termsOpen, setTermsOpen] = useState(true);
+
+  useEffect(() => {
+    if (!slug) return;
+    setLoading(true);
+    setOtpSent(false);
+    setOtp('');
+    setDemoNotice('');
+    setVerifiedUrl('');
+    setError('');
+    cardsAPI
+      .getBySlug(slug)
+      .then((res) => setCard(res.data.card))
+      .catch(() => setError('Could not load credit card offer.'))
+      .finally(() => setLoading(false));
+  }, [slug]);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slug) return;
+    setError('');
+    setDemoNotice('');
+    setBusy(true);
+    try {
+      const { data } = await cardsAPI.sendApplyOtp(slug, phone);
+      setOtpSent(true);
+      setDemoNotice(data.notice || '');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Unable to send OTP.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slug) return;
+    setError('');
+    setBusy(true);
+    try {
+      const { data } = await cardsAPI.verifyApplyOtp(slug, phone, otp);
+      const targetUrl =
+        data.redirectUrl ||
+        card?.affiliateUrl ||
+        LINKZIP_AND_AFFILIATE_FALLBACKS[slug] ||
+        card?.officialUrl ||
+        '';
+      setVerifiedUrl(targetUrl);
+      if (targetUrl) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Invalid OTP.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="py-16 text-center text-sm text-slate-500">Loading card offer...</div>
+      </DashboardLayout>
+    );
+  }
+
+  if (!card) {
+    return (
+      <DashboardLayout>
+        <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-rose-600">{error || 'Card not found.'}</p>
+          <Link to="/explore" className="inline-block rounded-xl bg-navy-900 px-5 py-2 text-xs font-semibold text-white">
+            Back to Explore Cards
+          </Link>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+
+  const primaryHighlight = isMeaningful(card.cashback) ? card.cashback : card.rewardPoints;
+  const secondaryHighlight = card.hasLoungeAccess && isMeaningful(card.airportLoungeAccess)
+    ? card.airportLoungeAccess
+    : isMeaningful(card.shoppingOffers)
+    ? card.shoppingOffers
+    : isMeaningful(card.travelBenefits)
+    ? card.travelBenefits
+    : `Network: ${card.network}`;
+  const tertiaryHighlight = isMeaningful(card.fuelSurchargeWaiver)
+    ? card.fuelSurchargeWaiver
+    : isMeaningful(card.diningBenefits)
+    ? card.diningBenefits
+    : `Annual Fee: ${card.annualFee}`;
+
+  const aboutBullets = [
+    isMeaningful(card.cashback) ? `Cashback: ${card.cashback}` : null,
+    isMeaningful(card.rewardPoints) ? `Rewards: ${card.rewardPoints}` : null,
+    isMeaningful(card.shoppingOffers) ? `Shopping: ${card.shoppingOffers}` : null,
+    isMeaningful(card.diningBenefits) ? `Dining: ${card.diningBenefits}` : null,
+    isMeaningful(card.travelBenefits) ? `Travel: ${card.travelBenefits}` : null,
+    isMeaningful(card.airportLoungeAccess) ? `Airport Lounge: ${card.airportLoungeAccess}` : null,
+    isMeaningful(card.fuelSurchargeWaiver) ? `Fuel Waiver: ${card.fuelSurchargeWaiver}` : null,
+    isMeaningful(card.forexMarkup) ? `Forex Markup: ${card.forexMarkup}` : null,
+  ].filter(Boolean) as string[];
+
+  return (
+    <DashboardLayout>
+      <div className="mx-auto max-w-xl space-y-6 pb-10">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-md">
+          <div className="bg-gradient-to-b from-blue-50 via-indigo-50/40 to-white px-6 pt-7 pb-6 text-center space-y-5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-blue-200 px-3.5 py-1 text-[11px] font-bold text-blue-700 shadow-xs">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> CardCompass Verified Offer
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-slate-500">Apply for</p>
+              <h1 className="text-2xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h1>
+            </div>
+
+            <div className="mx-auto max-w-xs">
+              <CreditCardVisual card={card} compact />
+            </div>
+
+            <p className="text-[11px] text-slate-500">Bank approval is subject to issuer eligibility checks</p>
+
+            <div className="space-y-1">
+              <span className="inline-block rounded-lg border border-slate-200 bg-white px-3 py-0.5 text-xs font-semibold text-slate-600">
+                and get
+              </span>
+              <p className="text-xs font-bold text-navy-900 pt-1">Cashback Reward worth</p>
+              <p className="text-4xl sm:text-5xl font-black tracking-tight text-navy-900">
+                ₹{userCashback.toLocaleString('en-IN')}
+              </p>
+              <p className="text-[11px] italic text-slate-500">*only on successful card activation</p>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 bg-slate-50/70 p-6 space-y-4">
+            {error && <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">{error}</div>}
+            {demoNotice && !verifiedUrl && <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-800">{demoNotice}</div>}
+
+            {verifiedUrl ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
+                <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
+                <p className="text-sm font-bold text-emerald-900">OTP Verified! Your ₹{userCashback} Cashback tracking is linked to +91 {phone}.</p>
+                <a
+                  href={verifiedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 px-5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                >
+                  Open {card.cardName} Application Page <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
+            ) : !otpSent ? (
+              <form onSubmit={handleSendOtp} className="space-y-3">
+                <label className="block text-xs font-bold text-navy-900">Enter your WhatsApp number</label>
+                <div className="flex items-center rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+                  <span className="pr-2.5 text-sm font-bold text-slate-500 border-r border-slate-200">+91</span>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                    placeholder="9876543210"
+                    className="flex-1 pl-3 text-sm font-medium text-navy-900 focus:outline-none"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || phone.length < 10}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-navy-900 to-blue-700 py-3.5 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:bg-slate-300 disabled:from-slate-300 disabled:to-slate-300 transition"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Get OTP <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-navy-900">Enter 4-digit OTP for +91 {phone}</span>
+                  <button type="button" onClick={() => { setOtpSent(false); setOtp(''); setDemoNotice(''); }} className="font-semibold text-blue-600 hover:underline">
+                    Change Number
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 4-digit OTP"
+                  className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-center text-lg font-bold tracking-[0.4em] text-navy-900 focus:border-blue-500 focus:outline-none"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={busy || otp.length < 4}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  Verify OTP &amp; Continue to Application
+                </button>
+              </form>
+            )}
+
+            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setWhyWhatsappOpen(!whyWhatsappOpen)}
+                className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                <span>Why do we need your WhatsApp?</span>
+                <Info className="h-4 w-4 text-slate-400" />
+              </button>
+              {whyWhatsappOpen && (
+                <p className="border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-500 leading-relaxed">
+                  Your number links your application session so we can track your approval status and confirm your ₹{userCashback} Cashback Reward cleanly.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <p className="text-center text-xs font-extrabold uppercase tracking-widest text-slate-500">Card Benefits</p>
+
+          <div className="rounded-3xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-yellow-50/40 p-6 text-center space-y-2">
+            <Gift className="mx-auto h-8 w-8 text-amber-600" />
+            <h3 className="text-lg font-extrabold text-navy-900">Top Cashback &amp; Rewards</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{primaryHighlight}</p>
+          </div>
+
+          <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-br from-purple-50 to-indigo-50/40 p-6 text-center space-y-2">
+            <Plane className="mx-auto h-8 w-8 text-purple-600" />
+            <h3 className="text-lg font-extrabold text-navy-900">
+              {card.hasLoungeAccess ? 'Airport Lounge & Travel Perks' : 'Shopping & Lifestyle Privileges'}
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{secondaryHighlight}</p>
+          </div>
+
+          <div className="rounded-3xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-blue-50/40 p-6 text-center space-y-2">
+            <Coins className="mx-auto h-8 w-8 text-blue-600" />
+            <h3 className="text-lg font-extrabold text-navy-900">Value &amp; Fee Benefits</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{tertiaryHighlight} • {card.feeWaiverCondition}</p>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+          <button
+            type="button"
+            onClick={() => setTermsOpen(!termsOpen)}
+            className="flex w-full items-center justify-between px-6 py-4 text-left"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-navy-900">Terms and Conditions</span>
+              <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">IMPORTANT</span>
+            </div>
+            {termsOpen ? <ChevronUp className="h-4 w-4 text-slate-500" /> : <ChevronDown className="h-4 w-4 text-slate-500" />}
+          </button>
+
+          {termsOpen && (
+            <div className="border-t border-slate-100 px-6 py-5 space-y-5 text-xs text-slate-700 leading-relaxed">
+              <div>
+                <p className="font-bold text-navy-900">Cashback on Credit Card Activation: ₹{userCashback}</p>
+                <p className="text-slate-500 mt-0.5">Automatically synced from Host Cashback Settings.</p>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">About your Reward</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Application tracking updates within 72 hours of application submission.</li>
+                  <li>Cashback reward of ₹{userCashback} is confirmed after successful card approval and activation.</li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">About {card.cardName}</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  {aboutBullets.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">Eligibility Criteria</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Age: {card.minAge ?? 21} to {card.maxAge ?? 65} years</li>
+                  <li>Income / Eligibility: {card.minSalaryText || card.eligibility}</li>
+                  <li>Credit Score: {card.cibilRequirement || '750+ recommended'}</li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">Fees &amp; Charges</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Joining Fee: {card.joiningFee}</li>
+                  <li>Annual Fee: {card.annualFee} ({card.feeWaiverCondition})</li>
+                </ul>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">Documents Needed</p>
+                <p>{card.documentsRequired || 'PAN Card, Aadhaar / Address Proof, Income Proof, Photograph'}</p>
+              </div>
+
+              <div>
+                <p className="font-bold text-navy-900 mb-1">How to Avail the Offer</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li>Verify your mobile number above to be redirected to the partner application page.</li>
+                  <li>Complete the application in the same browser session without switching apps.</li>
+                </ul>
+              </div>
+
+              <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100 flex items-center gap-2 text-[11px] text-slate-600">
+                <BadgeCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>Reward applies only on successful card issuance and activation per issuer terms.</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+=====FILE: backend/controllers/cardController.js=====
+const CreditCard = require('../models/CreditCard');
+const CardApplication = require('../models/CardApplication');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const otpStore = new Map();
+
+const LINKZIP_OVERRIDE_BY_SLUG = {
+  'federal-scapia': 'https://linkzip.in/efk86q',
+  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
+  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
+  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
+  'sbi-flipkart': 'https://linkzip.in/e91df7',
+  'sbi-cashback-card': 'https://linkzip.in/92gv00',
+  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
+  'indusind-tiger': 'https://linkzip.in/qg5719',
+};
+
+const sanitizeForPublicUser = (card) => {
+  const { totalCommission, ...publicCard } = card;
+  return publicCard;
+};
+
+const getHostPin = () => process.env.HOST_PIN || '1234';
+
+exports.getAllCards = async (req, res, next) => {
+  try {
+    const { category, search, feeFilter } = req.query;
+    const query = {};
+    if (category && category !== 'All') query.categories = category;
+    if (feeFilter === 'Lifetime Free') query.isLifetimeFree = true;
+    else if (feeFilter === 'Below ₹1,000') query.annualFeeNumeric = { $lte: 1000 };
+    else if (feeFilter === '₹1,000–₹3,000') query.annualFeeNumeric = { $gte: 1000, $lte: 3000 };
+    else if (feeFilter === 'Above ₹3,000') query.annualFeeNumeric = { $gt: 3000 };
+
+    let cards = await CreditCard.find(query).lean();
+    if (search) {
+      const q = search.toLowerCase();
+      cards = cards.filter(
+        (c) =>
+          c.cardName.toLowerCase().includes(q) ||
+          c.bankName.toLowerCase().includes(q) ||
+          c.cashback.toLowerCase().includes(q) ||
+          c.travelBenefits.toLowerCase().includes(q) ||
+          c.categories.some((cat) => cat.toLowerCase().includes(q))
+      );
+    }
+    res.json({ success: true, count: cards.length, cards: cards.map(sanitizeForPublicUser) });
+  } catch (error) { next(error); }
+};
+
+exports.getCardBySlug = async (req, res, next) => {
+  try {
+    const card = await CreditCard.findOne({ slug: req.params.slug }).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Credit card not found.' });
+    res.json({ success: true, card: sanitizeForPublicUser(card) });
+  } catch (error) { next(error); }
+};
+
+exports.sendApplyOtp = async (req, res, next) => {
+  try {
+    const { slug, phone } = req.body;
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number.' });
+    }
+    const card = await CreditCard.findOne({ slug }).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Credit card not found.' });
+
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    otpStore.set(`${slug}:${cleanPhone}`, { code, expiresAt: Date.now() + 5 * 60 * 1000 });
+
+    res.json({
+      success: true,
+      demoOtp: code,
+      notice: `Demo OTP Mode (No live WhatsApp/SMS API connected): Your verification OTP is ${code}`,
+    });
+  } catch (error) { next(error); }
+};
+
+exports.verifyApplyOtpAndTrack = async (req, res, next) => {
+  try {
+    const { slug, phone, otp } = req.body;
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    const record = otpStore.get(`${slug}:${cleanPhone}`);
+    if (!record || Date.now() > record.expiresAt) {
+      return res.status(400).json({ success: false, message: 'OTP expired. Please request a new OTP.' });
+    }
+    if (String(otp || '').trim() !== record.code) {
+      return res.status(400).json({ success: false, message: 'Incorrect OTP. Please try again.' });
+    }
+    otpStore.delete(`${slug}:${cleanPhone}`);
+
+    const card = await CreditCard.findOne({ slug }).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Credit card not found.' });
+
+    const total = card.totalCommission ?? 0;
+    const userCut = card.userCashbackAmount ?? 0;
+
+    const app = await CardApplication.create({
+      card: card._id,
+      cardSlug: card.slug,
+      cardName: card.cardName,
+      bankName: card.bankName,
+      applicantLabel: `+91 ${cleanPhone}`,
+      affiliateNetwork: 'LinkZip / ProfitShare',
+      totalCommission: total,
+      userCashbackAmount: userCut,
+      hostProfit: total - userCut,
+      status: 'Pending',
+    });
+
+    const redirectUrl = card.affiliateUrl && !card.affiliateUrl.includes('bitli.in')
+      ? card.affiliateUrl
+      : (LINKZIP_OVERRIDE_BY_SLUG[card.slug] || card.affiliateUrl || card.officialUrl);
+
+    res.json({
+      success: true,
+      application: app,
+      redirectUrl,
+    });
+  } catch (error) { next(error); }
+};
+
+exports.getRecommendations = async (req, res, next) => {
+  try {
+    const prefs = req.body.preferences || req.user?.preferences || {};
+    const cards = await CreditCard.find().lean();
+    const ranked = cards
+      .map((card) => ({
+        ...sanitizeForPublicUser(card),
+        ...scoreCardForPreferences(card, {
+          annualFeePreference: prefs.annualFeePreference,
+          categories: prefs.preferredCategories || prefs.categories || [],
+          needsLoungeAccess: prefs.loungeAccessNeeded ?? prefs.needsLoungeAccess,
+          rawQuery: prefs.rawQuery || prefs.shoppingPreference || '',
+        }),
+      }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    res.json({ success: true, checkedDate: new Date().toISOString().split('T')[0], recommendations: ranked });
+  } catch (error) { next(error); }
+};
+
+exports.compareCards = async (req, res, next) => {
+  try {
+    const { cardIds, preferences = {} } = req.body;
+    if (!Array.isArray(cardIds) || cardIds.length < 2) {
+      return res.status(400).json({ success: false, message: 'Select at least 2 credit cards to compare.' });
+    }
+    const cards = await CreditCard.find({ _id: { $in: cardIds } }).lean();
+    const scored = cards
+      .map((c) => ({ ...sanitizeForPublicUser(c), ...scoreCardForPreferences(c, preferences) }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    const winner = scored[0];
+    res.json({
+      success: true,
+      cards: scored,
+      bestMatchId: winner?._id,
+      comparisonSummary: winner
+        ? `${winner.cardName} (${winner.matchScore}% match) aligns best with your stated requirements: ${winner.whyRecommended}`
+        : 'Comparison complete.',
+    });
+  } catch (error) { next(error); }
+};
+
+exports.trackApplyClick = async (req, res, next) => {
+  try {
+    const { cardId } = req.params;
+    const card = await CreditCard.findById(cardId).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Card not found.' });
+
+    const total = card.totalCommission ?? 0;
+    const userCut = card.userCashbackAmount ?? 0;
+
+    const app = await CardApplication.create({
+      card: card._id,
+      cardSlug: card.slug,
+      cardName: card.cardName,
+      bankName: card.bankName,
+      applicantLabel: req.body?.applicantLabel || 'Website Visitor',
+      affiliateNetwork: 'ProfitShare',
+      totalCommission: total,
+      userCashbackAmount: userCut,
+      hostProfit: total - userCut,
+      status: 'Pending',
+    });
+
+    res.status(201).json({ success: true, application: app });
+  } catch (error) { next(error); }
+};
+
+exports.hostVerifyAndList = async (req, res, next) => {
+  try {
+    const { pin } = req.body;
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Invalid Host PIN.' });
+    }
+    const [cards, applications] = await Promise.all([
+      CreditCard.find().sort({ bankName: 1, cardName: 1 }).lean(),
+      CardApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
+    ]);
+    res.json({ success: true, cards, applications });
+  } catch (error) { next(error); }
+};
+
+exports.hostUpdateCard = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { cardId } = req.params;
+    const { totalCommission, userCashbackAmount, affiliateUrl } = req.body;
+
+    const updates = {};
+    if (totalCommission !== undefined) updates.totalCommission = Math.max(0, Number(totalCommission) || 0);
+    if (userCashbackAmount !== undefined) updates.userCashbackAmount = Math.max(0, Number(userCashbackAmount) || 0);
+    if (typeof affiliateUrl === 'string') updates.affiliateUrl = affiliateUrl.trim();
+
+    const updated = await CreditCard.findByIdAndUpdate(cardId, { $set: updates }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ success: false, message: 'Card not found.' });
+    res.json({ success: true, card: updated });
+  } catch (error) { next(error); }
+};
+
+exports.hostUpdateApplicationStatus = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { appId } = req.params;
+    const { status } = req.body;
+    if (!['Pending', 'Purchased', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value.' });
+    }
+    const updated = await CardApplication.findByIdAndUpdate(appId, { $set: { status } }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ success: false, message: 'Application record not found.' });
+    res.json({ success: true, application: updated });
+  } catch (error) { next(error); }
+};
+
+exports.hostAddManualPurchase = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { cardId, applicantLabel, status } = req.body;
+    const card = await CreditCard.findById(cardId).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Card not found.' });
+
+    const total = card.totalCommission ?? 0;
+    const userCut = card.userCashbackAmount ?? 0;
+
+    const app = await CardApplication.create({
+      card: card._id,
+      cardSlug: card.slug,
+      cardName: card.cardName,
+      bankName: card.bankName,
+      applicantLabel: (applicantLabel && applicantLabel.trim()) || 'ProfitShare Order',
+      affiliateNetwork: 'ProfitShare',
+      totalCommission: total,
+      userCashbackAmount: userCut,
+      hostProfit: total - userCut,
+      status: ['Pending', 'Purchased', 'Rejected'].includes(status) ? status : 'Purchased',
+    });
+
+    res.status(201).json({ success: true, application: app });
+  } catch (error) { next(error); }
+};

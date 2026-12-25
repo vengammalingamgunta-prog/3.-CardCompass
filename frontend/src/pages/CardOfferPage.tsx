@@ -6,6 +6,7 @@ import { CreditCard } from '../types';
 import { CreditCardVisual } from '../components/CreditCardVisual';
 import {
   ArrowRight,
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,10 +14,32 @@ import {
   Loader2,
   ShieldCheck,
   Plane,
-  Globe,
+  Gift,
   Coins,
   BadgeCheck,
 } from 'lucide-react';
+
+const LINKZIP_AND_AFFILIATE_FALLBACKS: Record<string, string> = {
+  'federal-scapia': 'https://linkzip.in/efk86q',
+  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
+  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
+  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
+  'sbi-flipkart': 'https://linkzip.in/e91df7',
+  'sbi-cashback-card': 'https://linkzip.in/92gv00',
+  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
+  'indusind-tiger': 'https://linkzip.in/qg5719',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+};
+
+const isMeaningful = (val?: string) =>
+  Boolean(val && val !== 'Not verified' && !val.toLowerCase().startsWith('none') && !val.toLowerCase().startsWith('not applicable'));
 
 export const CardOfferPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -26,6 +49,7 @@ export const CardOfferPage: React.FC = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
   const [demoNotice, setDemoNotice] = useState('');
+  const [verifiedUrl, setVerifiedUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [whyWhatsappOpen, setWhyWhatsappOpen] = useState(false);
@@ -34,6 +58,11 @@ export const CardOfferPage: React.FC = () => {
   useEffect(() => {
     if (!slug) return;
     setLoading(true);
+    setOtpSent(false);
+    setOtp('');
+    setDemoNotice('');
+    setVerifiedUrl('');
+    setError('');
     cardsAPI
       .getBySlug(slug)
       .then((res) => setCard(res.data.card))
@@ -65,8 +94,16 @@ export const CardOfferPage: React.FC = () => {
     setBusy(true);
     try {
       const { data } = await cardsAPI.verifyApplyOtp(slug, phone, otp);
-      const targetUrl = data.redirectUrl || card?.affiliateUrl || 'https://linkzip.in/efk86q';
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      const targetUrl =
+        data.redirectUrl ||
+        card?.affiliateUrl ||
+        LINKZIP_AND_AFFILIATE_FALLBACKS[slug] ||
+        card?.officialUrl ||
+        '';
+      setVerifiedUrl(targetUrl);
+      if (targetUrl) {
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid OTP.');
     } finally {
@@ -97,10 +134,34 @@ export const CardOfferPage: React.FC = () => {
 
   const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
 
+  const primaryHighlight = isMeaningful(card.cashback) ? card.cashback : card.rewardPoints;
+  const secondaryHighlight = card.hasLoungeAccess && isMeaningful(card.airportLoungeAccess)
+    ? card.airportLoungeAccess
+    : isMeaningful(card.shoppingOffers)
+    ? card.shoppingOffers
+    : isMeaningful(card.travelBenefits)
+    ? card.travelBenefits
+    : `Network: ${card.network}`;
+  const tertiaryHighlight = isMeaningful(card.fuelSurchargeWaiver)
+    ? card.fuelSurchargeWaiver
+    : isMeaningful(card.diningBenefits)
+    ? card.diningBenefits
+    : `Annual Fee: ${card.annualFee}`;
+
+  const aboutBullets = [
+    isMeaningful(card.cashback) ? `Cashback: ${card.cashback}` : null,
+    isMeaningful(card.rewardPoints) ? `Rewards: ${card.rewardPoints}` : null,
+    isMeaningful(card.shoppingOffers) ? `Shopping: ${card.shoppingOffers}` : null,
+    isMeaningful(card.diningBenefits) ? `Dining: ${card.diningBenefits}` : null,
+    isMeaningful(card.travelBenefits) ? `Travel: ${card.travelBenefits}` : null,
+    isMeaningful(card.airportLoungeAccess) ? `Airport Lounge: ${card.airportLoungeAccess}` : null,
+    isMeaningful(card.fuelSurchargeWaiver) ? `Fuel Waiver: ${card.fuelSurchargeWaiver}` : null,
+    isMeaningful(card.forexMarkup) ? `Forex Markup: ${card.forexMarkup}` : null,
+  ].filter(Boolean) as string[];
+
   return (
     <DashboardLayout>
       <div className="mx-auto max-w-xl space-y-6 pb-10">
-        {/* Top Hero Card */}
         <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-md">
           <div className="bg-gradient-to-b from-blue-50 via-indigo-50/40 to-white px-6 pt-7 pb-6 text-center space-y-5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-blue-200 px-3.5 py-1 text-[11px] font-bold text-blue-700 shadow-xs">
@@ -118,7 +179,6 @@ export const CardOfferPage: React.FC = () => {
 
             <p className="text-[11px] text-slate-500">Bank approval is subject to issuer eligibility checks</p>
 
-            {/* Dynamic Cashback Banner (Synced with Host Panel) */}
             <div className="space-y-1">
               <span className="inline-block rounded-lg border border-slate-200 bg-white px-3 py-0.5 text-xs font-semibold text-slate-600">
                 and get
@@ -131,12 +191,24 @@ export const CardOfferPage: React.FC = () => {
             </div>
           </div>
 
-          {/* WhatsApp Number & OTP Verification Form */}
           <div className="border-t border-slate-100 bg-slate-50/70 p-6 space-y-4">
             {error && <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">{error}</div>}
-            {demoNotice && <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-800">{demoNotice}</div>}
+            {demoNotice && !verifiedUrl && <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-800">{demoNotice}</div>}
 
-            {!otpSent ? (
+            {verifiedUrl ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
+                <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
+                <p className="text-sm font-bold text-emerald-900">OTP Verified! Your ₹{userCashback} Cashback tracking is linked to +91 {phone}.</p>
+                <a
+                  href={verifiedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 px-5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                >
+                  Open {card.cardName} Application Page <ArrowUpRight className="h-4 w-4" />
+                </a>
+              </div>
+            ) : !otpSent ? (
               <form onSubmit={handleSendOtp} className="space-y-3">
                 <label className="block text-xs font-bold text-navy-900">Enter your WhatsApp number</label>
                 <div className="flex items-center rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
@@ -206,30 +278,30 @@ export const CardOfferPage: React.FC = () => {
           </div>
         </div>
 
-        {/* CARD BENEFITS Highlights */}
         <div className="space-y-3">
           <p className="text-center text-xs font-extrabold uppercase tracking-widest text-slate-500">Card Benefits</p>
 
           <div className="rounded-3xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-yellow-50/40 p-6 text-center space-y-2">
-            <Globe className="mx-auto h-8 w-8 text-amber-600" />
-            <h3 className="text-lg font-extrabold text-navy-900">Zero Forex Markup ({card.forexMarkup})</h3>
-            <p className="text-xs text-slate-600">Save on international transactions and foreign travel spends.</p>
+            <Gift className="mx-auto h-8 w-8 text-amber-600" />
+            <h3 className="text-lg font-extrabold text-navy-900">Top Cashback &amp; Rewards</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{primaryHighlight}</p>
           </div>
 
           <div className="rounded-3xl border border-purple-200/70 bg-gradient-to-br from-purple-50 to-indigo-50/40 p-6 text-center space-y-2">
             <Plane className="mx-auto h-8 w-8 text-purple-600" />
-            <h3 className="text-lg font-extrabold text-navy-900">Complimentary Domestic Lounge Access</h3>
-            <p className="text-xs text-slate-600">{card.airportLoungeAccess}</p>
+            <h3 className="text-lg font-extrabold text-navy-900">
+              {card.hasLoungeAccess ? 'Airport Lounge & Travel Perks' : 'Shopping & Lifestyle Privileges'}
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{secondaryHighlight}</p>
           </div>
 
           <div className="rounded-3xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-blue-50/40 p-6 text-center space-y-2">
             <Coins className="mx-auto h-8 w-8 text-blue-600" />
-            <h3 className="text-lg font-extrabold text-navy-900">Lifetime Free &amp; Travel Rewards</h3>
-            <p className="text-xs text-slate-600">{card.rewardPoints} • {card.annualFee}</p>
+            <h3 className="text-lg font-extrabold text-navy-900">Value &amp; Fee Benefits</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">{tertiaryHighlight} • {card.feeWaiverCondition}</p>
           </div>
         </div>
 
-        {/* TERMS AND CONDITIONS */}
         <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs">
           <button
             type="button"
@@ -261,17 +333,16 @@ export const CardOfferPage: React.FC = () => {
               <div>
                 <p className="font-bold text-navy-900 mb-1">About {card.cardName}</p>
                 <ul className="list-disc pl-5 space-y-1">
-                  <li>{card.travelBenefits}</li>
-                  <li>{card.shoppingOffers}</li>
-                  <li>{card.airportLoungeAccess}</li>
-                  <li>Forex Markup: {card.forexMarkup}</li>
+                  {aboutBullets.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
                 </ul>
               </div>
 
               <div>
                 <p className="font-bold text-navy-900 mb-1">Eligibility Criteria</p>
                 <ul className="list-disc pl-5 space-y-1">
-                  <li>Age: {card.minAge ?? 21} to {card.maxAge ?? 60} years</li>
+                  <li>Age: {card.minAge ?? 21} to {card.maxAge ?? 65} years</li>
                   <li>Income / Eligibility: {card.minSalaryText || card.eligibility}</li>
                   <li>Credit Score: {card.cibilRequirement || '750+ recommended'}</li>
                 </ul>

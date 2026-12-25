@@ -1,0 +1,1178 @@
+=====FILE: backend/data/seedCards.js=====
+module.exports = [
+  {
+    slug: 'amazon-pay-icici',
+    bankName: 'ICICI Bank',
+    cardName: 'Amazon Pay ICICI Bank Credit Card',
+    categories: ['Lifetime Free Credit Cards', 'Cashback Credit Cards', 'Shopping Credit Cards'],
+    cardGradient: 'from-blue-800 via-blue-900 to-slate-950',
+    network: 'Visa',
+    joiningFee: '₹0 (Lifetime Free)',
+    annualFee: '₹0 (Lifetime Free)',
+    annualFeeNumeric: 0,
+    feeWaiverCondition: 'No annual fee; lifetime free',
+    rewardPoints: '1 Reward Point = ₹1 Amazon Pay Balance',
+    cashback: '5% on Amazon (Prime), 3% on Amazon (non-Prime), 2% at partner merchants, 1% elsewhere',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: 'Up to 5% unlimited cashback on Amazon India purchases',
+    travelBenefits: 'Not verified',
+    diningBenefits: 'Not verified',
+    forexMarkup: 'Not verified',
+    eligibility: 'Invite-only program; Indian resident 18+ with ₹30,000+ monthly income',
+    pros: ['True lifetime free card with zero annual fee', 'Unlimited cashback credited as Amazon Pay balance'],
+    cons: ['No airport lounge access', 'Highest rewards restricted to Amazon ecosystem'],
+    officialUrl: 'https://www.icici.bank.in/personal-banking/cards/credit-card/amazon-pay-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: true,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'sbi-cashback-card',
+    bankName: 'SBI Card',
+    cardName: 'CASHBACK SBI Card',
+    categories: ['Cashback Credit Cards', 'Shopping Credit Cards'],
+    cardGradient: 'from-sky-600 via-blue-700 to-blue-950',
+    network: 'Visa / Mastercard',
+    joiningFee: '₹999 + GST',
+    annualFee: '₹999 + GST',
+    annualFeeNumeric: 999,
+    feeWaiverCondition: 'Annual fee reversed on ₹2,00,000 annual spend',
+    rewardPoints: 'Direct statement cashback',
+    cashback: '5% cashback on online spends (monthly cap applies); 1% on offline spends',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver at petrol pumps (terms apply)',
+    shoppingOffers: '5% cashback across major online shopping platforms (exclusions apply)',
+    travelBenefits: '5% cashback on online flight/hotel bookings within monthly cap',
+    diningBenefits: 'Not verified',
+    forexMarkup: 'Not verified',
+    eligibility: 'Not verified (check SBI Card official eligibility)',
+    pros: ['Broad 5% cashback across almost all online merchants', 'Direct statement credit'],
+    cons: ['No complimentary airport lounge access', 'Exclusions on utility, fuel, rent & wallet loads'],
+    officialUrl: 'https://www.sbicard.com/en/personal/credit-cards/rewards/cashback-sbi-card.page',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'hdfc-millennia',
+    bankName: 'HDFC Bank',
+    cardName: 'HDFC Bank Millennia Credit Card',
+    categories: ['Cashback Credit Cards', 'Shopping Credit Cards', 'Lifestyle Credit Cards'],
+    cardGradient: 'from-blue-700 via-indigo-800 to-slate-900',
+    network: 'Mastercard / Visa / RuPay',
+    joiningFee: '₹1,000 + GST',
+    annualFee: '₹1,000 + GST',
+    annualFeeNumeric: 1000,
+    feeWaiverCondition: 'Annual fee waived on ₹1,00,000 annual spend',
+    rewardPoints: 'Earned as CashPoints (capped per calendar month)',
+    cashback: '5% CashBack on Amazon, Flipkart, Myntra, Swiggy, Zomato, BookMyShow, Tata CLiQ, Uber, Cult.fit & Sony LIV; 1% elsewhere',
+    airportLoungeAccess: 'Not verified (subject to quarterly spend milestones on latest HDFC terms)',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: '5% cashback on 10 top partner shopping & lifestyle apps + milestone vouchers',
+    travelBenefits: 'Uber 5% cashback; travel discounts via SmartBuy',
+    diningBenefits: '5% cashback on Swiggy & Zomato',
+    forexMarkup: 'Not verified',
+    eligibility: 'Not verified (check HDFC Bank official eligibility)',
+    pros: ['Low ₹1L annual spend fee waiver threshold', 'Strong 5% return on top daily e-commerce & food apps'],
+    cons: ['Monthly CashPoints cap applies', 'Lower return on offline retail'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/millennia-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'hsbc-live-plus',
+    bankName: 'HSBC India',
+    cardName: 'HSBC Live+ Credit Card',
+    categories: ['Dining Credit Cards', 'Cashback Credit Cards', 'Lifestyle Credit Cards'],
+    cardGradient: 'from-blue-600 via-blue-800 to-indigo-950',
+    network: 'Visa',
+    joiningFee: '₹999 + GST',
+    annualFee: '₹999 + GST',
+    annualFeeNumeric: 999,
+    feeWaiverCondition: 'Annual fee waived on spending over ₹2,00,000 in a year',
+    rewardPoints: 'Direct cashback',
+    cashback: '10% cashback on dining, food delivery & groceries (capped); 1.5% unlimited cashback elsewhere',
+    airportLoungeAccess: 'Domestic airport lounge visits (check latest HSBC MITC)',
+    fuelSurchargeWaiver: 'Not verified',
+    shoppingOffers: '1.5% base cashback on general retail & online shopping',
+    travelBenefits: 'Domestic lounge access subject to issuer terms',
+    diningBenefits: '10% cashback on restaurants, food delivery & groceries',
+    forexMarkup: 'Not verified',
+    eligibility: 'Salaried/resident eligibility per HSBC India city & income policy (exact threshold Not verified)',
+    pros: ['Market-leading 10% cashback on food, dining & groceries', 'Solid 1.5% base cashback rate'],
+    cons: ['Monthly cap on 10% accelerated cashback', 'Issued only in select serviceable cities'],
+    officialUrl: 'https://www.hsbc.co.in/credit-cards/products/live-plus/',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'federal-scapia',
+    bankName: 'Federal Bank',
+    cardName: 'Scapia Federal Credit Card',
+    categories: ['Travel Credit Cards', 'Lifetime Free Credit Cards'],
+    cardGradient: 'from-cyan-700 via-blue-800 to-indigo-950',
+    network: 'Visa / RuPay',
+    joiningFee: '₹0 (Lifetime Free)',
+    annualFee: '₹0 (Lifetime Free)',
+    annualFeeNumeric: 0,
+    feeWaiverCondition: 'Lifetime Free — no annual fee',
+    rewardPoints: 'Scapia Coins redeemable on travel bookings inside the Scapia app',
+    cashback: 'Not verified',
+    airportLoungeAccess: 'Complimentary unlimited domestic airport lounge access (subject to monthly spend criteria)',
+    fuelSurchargeWaiver: 'Not verified',
+    shoppingOffers: '2% value back in Scapia Coins on eligible online & offline spends',
+    travelBenefits: 'Zero forex markup on international spends; complimentary domestic lounge access',
+    diningBenefits: 'Airport dining privileges on meeting spend criteria',
+    forexMarkup: '0% (Zero Forex Markup)',
+    eligibility: 'Not verified (digital onboarding via Scapia / Federal Bank criteria)',
+    pros: ['Lifetime free with zero forex markup', 'Strong domestic travel & airport experience'],
+    cons: ['Lounge access requires meeting monthly spend criteria', 'Rewards redeemable primarily in Scapia travel app'],
+    officialUrl: 'https://www.federalbank.co.in/scapia-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: true,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'indusind-tiger',
+    bankName: 'IndusInd Bank',
+    cardName: 'IndusInd Bank Tiger Credit Card',
+    categories: ['Lifetime Free Credit Cards', 'Travel Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-slate-800 via-blue-900 to-blue-950',
+    network: 'Mastercard / Visa',
+    joiningFee: '₹0 (Lifetime Free)',
+    annualFee: '₹0 (Lifetime Free)',
+    annualFeeNumeric: 0,
+    feeWaiverCondition: 'Lifetime Free — no annual fee',
+    rewardPoints: '1 RP per ₹100 base, scaling up to 6 RP per ₹100 on annual spend milestones',
+    cashback: 'Not verified',
+    airportLoungeAccess: '8 complimentary domestic + 2 international lounge visits/year',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: 'Milestone-based accelerated reward points',
+    travelBenefits: 'Domestic & international lounge access + airline partner point transfers',
+    diningBenefits: 'Not verified',
+    forexMarkup: 'Not verified',
+    eligibility: 'Not verified (check IndusInd Bank official eligibility)',
+    pros: ['Lifetime free card offering both domestic & international lounge access', 'Zero spend condition for lounge visits as verified'],
+    cons: ['Base reward rate is low for smaller spenders', 'Peak reward rate requires ₹5L+ annual spend'],
+    officialUrl: 'https://www.indusind.com/in/en/personal/cards/credit-card/tiger-credit-card.html',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: true,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'hdfc-regalia-gold',
+    bankName: 'HDFC Bank',
+    cardName: 'HDFC Bank Regalia Gold Credit Card',
+    categories: ['Travel Credit Cards', 'Rewards Credit Cards', 'Lifestyle Credit Cards'],
+    cardGradient: 'from-blue-900 via-indigo-950 to-slate-950',
+    network: 'Visa / Mastercard',
+    joiningFee: '₹2,500 + GST',
+    annualFee: '₹2,500 + GST',
+    annualFeeNumeric: 2500,
+    feeWaiverCondition: 'Annual fee waived on ₹4,00,000 annual spend',
+    rewardPoints: '4 Reward Points per ₹150 retail spend; 5X RP at select partner brands',
+    cashback: 'Not verified',
+    airportLoungeAccess: 'Complimentary domestic and international airport lounge access (Priority Pass / issuer limits apply)',
+    fuelSurchargeWaiver: 'Not verified',
+    shoppingOffers: '5X reward points on Nykaa, Myntra, Marks & Spencer & Reliance Digital + milestone vouchers',
+    travelBenefits: 'SmartBuy accelerated flight/hotel rewards, Club Vistara/MMT perks & Priority Pass',
+    diningBenefits: 'Not verified',
+    forexMarkup: 'Not verified',
+    eligibility: 'Not verified (mid-to-high salaried/ITR eligibility per HDFC Bank)',
+    pros: ['Great mid-tier travel & lifestyle balance', 'Domestic & international lounge access included'],
+    cons: ['₹2,500 + GST annual fee', 'Best point value requires SmartBuy travel redemptions'],
+    officialUrl: 'https://www.hdfc.bank.in/credit-cards/regalia-gold-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'axis-atlas',
+    bankName: 'Axis Bank',
+    cardName: 'Axis Bank Atlas Credit Card',
+    categories: ['Travel Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-indigo-800 via-blue-900 to-slate-950',
+    network: 'Visa',
+    joiningFee: '₹5,000 + GST',
+    annualFee: '₹5,000 + GST',
+    annualFeeNumeric: 5000,
+    feeWaiverCondition: 'No standard annual spend fee waiver',
+    rewardPoints: 'EDGE Miles on travel & everyday spends transferable to airline & hotel partners',
+    cashback: 'Not applicable (Miles-based card)',
+    airportLoungeAccess: 'Tiered domestic and international airport lounge visits (Silver/Gold/Platinum tiers)',
+    fuelSurchargeWaiver: 'Not verified',
+    shoppingOffers: 'Standard EDGE Miles on non-excluded retail purchases',
+    travelBenefits: 'Accelerated EDGE Miles on direct airline, hotel & Axis Travel EDGE spends',
+    diningBenefits: 'Not verified',
+    forexMarkup: 'Not verified',
+    eligibility: 'Check Axis Bank Atlas current application availability (closed/invite-only on select channels)',
+    pros: ['Strong airline & hotel miles transfer program', 'Tiered global lounge benefits'],
+    cons: ['₹5,000 + GST annual fee with no fee waiver', 'Check issuer availability before applying'],
+    officialUrl: 'https://www.axisbank.com/retail/cards/credit-card/axis-bank-atlas-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'bpcl-sbi-octane',
+    bankName: 'SBI Card',
+    cardName: 'BPCL SBI Card Octane',
+    categories: ['Fuel Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-sky-700 via-blue-800 to-blue-950',
+    network: 'Visa / RuPay',
+    joiningFee: '₹1,499 + GST',
+    annualFee: '₹1,499 + GST',
+    annualFeeNumeric: 1499,
+    feeWaiverCondition: 'Annual fee reversed on ₹2,00,000 annual spend',
+    rewardPoints: '25 RP per ₹100 at BPCL fuel pumps; 10 RP per ₹100 on dining, departmental stores, groceries & movies',
+    cashback: 'Not applicable (Reward points redeemable against fuel at BPCL)',
+    airportLoungeAccess: 'Complimentary domestic airport lounge visits (4 visits/year, max 1/quarter)',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver at BPCL pumps (transaction limits apply)',
+    shoppingOffers: '10 RP per ₹100 on departmental stores & groceries',
+    travelBenefits: 'Limited domestic airport lounge access',
+    diningBenefits: '10 RP per ₹100 on dining & movies',
+    forexMarkup: 'Not verified',
+    eligibility: 'Not verified (check SBI Card official eligibility)',
+    pros: ['Top-tier reward rate on BPCL fuel spends', 'Strong rewards on groceries, dining & movies'],
+    cons: ['Maximum fuel value restricted to BPCL outlets', '₹1,499 + GST fee if ₹2L spend waiver is missed'],
+    officialUrl: 'https://www.sbicard.com/en/personal/credit-cards/travel/bpcl-sbi-card-octane.page',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'hdfc-infinia-metal',
+    bankName: 'HDFC Bank',
+    cardName: 'HDFC Bank Infinia Metal Edition',
+    categories: ['Travel Credit Cards', 'Lifestyle Credit Cards', 'Rewards Credit Cards', 'Dining Credit Cards'],
+    cardGradient: 'from-slate-900 via-blue-950 to-indigo-950',
+    network: 'Visa / Mastercard',
+    joiningFee: '₹12,500 + GST',
+    annualFee: '₹12,500 + GST',
+    annualFeeNumeric: 12500,
+    feeWaiverCondition: 'Annual fee waived on ₹10,00,000 qualifying annual spend',
+    rewardPoints: '5 Reward Points per ₹150 retail spend (₹1 per RP on SmartBuy flights & hotels)',
+    cashback: 'Not applicable (High-value Reward Points)',
+    airportLoungeAccess: 'Unlimited domestic & international airport lounge access for primary and add-on cardholders',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: 'Accelerated SmartBuy rewards on select vouchers and partner merchants',
+    travelBenefits: 'Unlimited global lounges, high-value SmartBuy flight/hotel redemption, Club Marriott',
+    diningBenefits: 'Club Marriott & dining privileges',
+    forexMarkup: '2% + GST',
+    eligibility: 'Invite-only super-premium card (high income/banking relationship required)',
+    pros: ['Unlimited global lounge access for primary & add-on holders', 'High SmartBuy travel redemption value'],
+    cons: ['Invite-only approval', 'High ₹12,500 + GST annual fee'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/infinia-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'hdfc-pixel-play',
+    bankName: 'HDFC Bank',
+    cardName: 'HDFC Bank PIXEL Play Credit Card',
+    categories: ['Cashback Credit Cards', 'Shopping Credit Cards', 'Lifestyle Credit Cards', 'Dining Credit Cards'],
+    cardGradient: 'from-blue-700 via-indigo-700 to-slate-950',
+    network: 'Visa / RuPay',
+    joiningFee: '₹500 + GST',
+    annualFee: '₹500 + GST',
+    annualFeeNumeric: 500,
+    feeWaiverCondition: 'Joining fee waived on ₹20,000 spend in 90 days; Annual fee waived on ₹1,00,000 annual spend',
+    rewardPoints: 'Earned as PayZapp CashPoints (1 CashPoint = ₹1)',
+    cashback: '5% cashback on any 2 chosen packs & SmartBuy; 3% on Amazon/Flipkart/PayZapp; 1% on UPI (RuPay) & unlimited 1% elsewhere',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver on ₹400–₹5,000 (up to ₹250/cycle)',
+    shoppingOffers: '5% on chosen Electronics/Fashion/Grocery packs; 3% on chosen Amazon, Flipkart or PayZapp',
+    travelBenefits: '5% cashback on SmartBuy & Travel Pack (MakeMyTrip & Uber)',
+    diningBenefits: '5% cashback on Zomato & BookMyShow + Swiggy Dineout offers',
+    forexMarkup: '3.5% + GST',
+    eligibility: 'Age 21–60 yrs; Salaried > ₹25,000/mo or Self-employed ITR > ₹6L/yr',
+    pros: ['Customizable 5% & 3% cashback packs managed via PayZapp', '1% UPI cashback on RuPay variant & low ₹500 fee'],
+    cons: ['500 CashPoints/month cap on accelerated categories', 'No complimentary airport lounge access'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/pixel-play-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'hdfc-upi-rupay',
+    bankName: 'HDFC Bank',
+    cardName: 'HDFC Bank UPI RuPay Credit Card',
+    categories: ['Rewards Credit Cards', 'Dining Credit Cards', 'Shopping Credit Cards', 'Cashback Credit Cards'],
+    cardGradient: 'from-blue-800 via-sky-800 to-slate-950',
+    network: 'RuPay',
+    joiningFee: '₹99 + GST',
+    annualFee: '₹99 + GST',
+    annualFeeNumeric: 99,
+    feeWaiverCondition: 'Renewal fee waived on ₹25,000+ annual retail spend',
+    rewardPoints: '3% CashPoints on Groceries, Supermarkets, Dining & PayZapp (1 CashPoint = ₹0.25); 2% Utilities; 1% elsewhere',
+    cashback: 'Up to 3% CashPoints (worth up to 0.75% statement credit; min ₹500 redemption)',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: 'None (fuel spends excluded from CashPoints)',
+    shoppingOffers: 'Works on UPI Scan & Pay (GPay, PhonePe, Paytm, PayZapp) + 3% CashPoints on groceries & supermarkets',
+    travelBenefits: 'CashPoints redeemable on SmartBuy flights & hotels',
+    diningBenefits: '3% CashPoints on dining spends (up to 500 CashPoints/month)',
+    forexMarkup: '3.5% + GST',
+    eligibility: 'Virtual floater card issued to existing HDFC Bank credit cardholders',
+    pros: ['Ultra-low ₹99 + GST fee waived at just ₹25,000 yearly spend', 'Seamless Credit Card on UPI Scan & Pay'],
+    cons: ['Virtual card only (no physical plastic card)', '1 CashPoint = ₹0.25 and 500/month category caps apply'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/hdfc-bank-upi-rupay-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'idfc-first-power',
+    bankName: 'IDFC FIRST Bank',
+    cardName: 'IDFC FIRST Power Credit Card',
+    categories: ['Fuel Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-blue-700 via-sky-800 to-slate-950',
+    network: 'RuPay',
+    joiningFee: '₹199 + GST',
+    annualFee: '₹199 + GST',
+    annualFeeNumeric: 199,
+    feeWaiverCondition: 'Annual fee waived on ₹50,000 annual spend',
+    rewardPoints: '21X Reward Points per ₹150 on HPCL fuel (~3.5%); 2X RP on UPI & other spends (never expire)',
+    cashback: 'Up to 5% fuel savings at HPCL (3.5% via 21X Reward Points + 1.5% Happy Coins via HP Pay app)',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: 'Not applicable (replaced by higher 21X fuel reward savings)',
+    shoppingOffers: '2X Reward Points on UPI & everyday retail spends',
+    travelBenefits: 'Roadside assistance & HPCL road-trip savings; Zero Forex Markup',
+    diningBenefits: 'Not verified',
+    forexMarkup: '0% (Zero Forex Markup per IDFC FIRST Bank policy)',
+    eligibility: 'Indian resident 21+ (salaried) / 25+ (self-employed) with stable income & good credit score',
+    pros: ['Ultra-low ₹199 + GST fee waived at just ₹50,000 yearly spend', 'Up to 5% HPCL fuel savings + UPI RuPay support'],
+    cons: ['Fuel savings tied to HPCL pumps & HP Pay app', 'No complimentary airport lounge access'],
+    officialUrl: 'https://www.idfcfirst.bank.in/credit-card/hpcl-fuel-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'idfc-first-power-plus',
+    bankName: 'IDFC FIRST Bank',
+    cardName: 'IDFC FIRST Power+ Credit Card',
+    categories: ['Fuel Credit Cards', 'Rewards Credit Cards', 'Travel Credit Cards', 'Lifestyle Credit Cards'],
+    cardGradient: 'from-indigo-800 via-blue-900 to-slate-950',
+    network: 'RuPay',
+    joiningFee: '₹499 + GST',
+    annualFee: '₹499 + GST',
+    annualFeeNumeric: 499,
+    feeWaiverCondition: 'Annual fee waived on ₹1,50,000 annual spend',
+    rewardPoints: '30X Rewards on HPCL fuel, groceries, utilities & IDFC FIRST FASTag; 3X on UPI & other spends',
+    cashback: 'Up to 6.5% fuel savings at HPCL (5% via 30X Rewards + 1.5% Happy Coins via HP Pay app)',
+    airportLoungeAccess: 'Complimentary domestic airport lounge access (1 per quarter on ₹20,000 monthly spend)',
+    fuelSurchargeWaiver: 'Not applicable (replaced by higher 30X fuel reward savings)',
+    shoppingOffers: '30X Rewards on groceries & utility bills (capped at ₹2,000/cycle)',
+    travelBenefits: '30X on IDFC FIRST FASTag, complimentary domestic airport lounge & roadside assistance',
+    diningBenefits: '25% off on movie tickets up to ₹100 once a month',
+    forexMarkup: '0% (Zero Forex Markup per IDFC FIRST Bank policy)',
+    eligibility: 'Indian resident 21+ (salaried) / 25+ (self-employed) with stable income & good credit score',
+    pros: ['Up to 6.5% savings on HPCL fuel plus 30X on groceries, utilities & FASTag', 'Includes domestic lounge access & movie discounts at ₹499 fee'],
+    cons: ['Lounge access requires ₹20,000 spend in previous month', 'Grocery/utility 30X rewards capped at ₹2,000/cycle'],
+    officialUrl: 'https://www.idfcfirst.bank.in/credit-card/hpcl-fuel-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: true,
+  },
+  {
+    slug: 'idfc-first-millennia',
+    bankName: 'IDFC FIRST Bank',
+    cardName: 'IDFC FIRST Millennia Credit Card',
+    categories: ['Lifetime Free Credit Cards', 'Rewards Credit Cards', 'Shopping Credit Cards', 'Dining Credit Cards'],
+    cardGradient: 'from-sky-700 via-blue-800 to-indigo-950',
+    network: 'Visa / Mastercard / RuPay',
+    joiningFee: '₹0 (Lifetime Free)',
+    annualFee: '₹0 (Lifetime Free)',
+    annualFeeNumeric: 0,
+    feeWaiverCondition: 'Lifetime Free — zero joining and annual fee',
+    rewardPoints: 'Up to 10X Reward Points on incremental online spends > ₹20,000/cycle & birthdays; 6X online, 3X offline',
+    cashback: 'Not applicable (Reward Points = ₹0.25 each)',
+    airportLoungeAccess: 'None (includes 4 complimentary railway lounge visits per quarter)',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver up to ₹200/month',
+    shoppingOffers: '50+ in-app merchant offers, 10X online spends above ₹20,000/cycle + 25% off movie tickets up to ₹100/mo',
+    travelBenefits: '4 complimentary railway lounge visits/quarter & Zero Forex Markup on international spends',
+    diningBenefits: 'Up to 20% dining discount across 1,500+ partner restaurants',
+    forexMarkup: '0% (Zero Forex Markup per IDFC FIRST Bank policy)',
+    eligibility: 'Salaried/resident with minimum ~₹25,000/month income & good credit score',
+    pros: ['Lifetime Free with reward points that never expire & Zero Forex Markup', 'Low interest rates & 4 railway lounges/quarter'],
+    cons: ['No complimentary airport lounge access', 'Peak 10X rewards apply only on spends above ₹20,000/cycle'],
+    officialUrl: 'https://www.idfcfirst.bank.in/credit-card/millennia-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: true,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'hdfc-shoppers-stop',
+    bankName: 'HDFC Bank',
+    cardName: 'Shoppers Stop HDFC Bank Credit Card',
+    categories: ['Shopping Credit Cards', 'Lifestyle Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-blue-800 via-indigo-900 to-slate-950',
+    network: 'Visa / RuPay',
+    joiningFee: '₹299 + GST',
+    annualFee: '₹299 + GST',
+    annualFeeNumeric: 299,
+    feeWaiverCondition: 'No annual spend-based fee waiver',
+    rewardPoints: '3% Reward Points on Shoppers Stop spends (capped at ₹500/mo); 1% on other spends (capped at ₹1,000/mo)',
+    cashback: 'Not applicable (1 Reward Point = ₹1 against Shoppers Stop vouchers)',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: '₹500 Shoppers Stop welcome voucher + ₹500 weekend bonus on ₹15,000+ SS spend (up to 5x/year)',
+    travelBenefits: 'Not verified',
+    diningBenefits: 'Not verified',
+    forexMarkup: '2% (verify latest HDFC Bank MITC)',
+    eligibility: 'Salaried ₹20,000+/month (age 21–60) or Self-employed ITR > ₹6L (age 21–65)',
+    pros: ['Very low ₹299 + GST fee with ₹500 welcome Shoppers Stop voucher', '3% value back + weekend bonus offers at Shoppers Stop'],
+    cons: ['Best point value locked to Shoppers Stop vouchers', 'No airport lounge access or annual fee waiver'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/shoppers-stop-hdfc-bank-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'bpcl-sbi-card',
+    bankName: 'SBI Card',
+    cardName: 'BPCL SBI Card',
+    categories: ['Fuel Credit Cards', 'Rewards Credit Cards'],
+    cardGradient: 'from-sky-600 via-blue-800 to-slate-950',
+    network: 'Visa / RuPay',
+    joiningFee: '₹499 + GST',
+    annualFee: '₹499 + GST',
+    annualFeeNumeric: 499,
+    feeWaiverCondition: 'Annual fee reversed on ₹1,00,000 annual spend',
+    rewardPoints: '13X RP per ₹100 at BPCL pumps; 5 RP per ₹100 on groceries, departmental stores, dining & movies',
+    cashback: '4.25% total value back on BPCL fuel (3.25% via 13X RP + 1% surcharge waiver)',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver on BPCL transactions up to ₹4,000 (max ₹100/cycle)',
+    shoppingOffers: '5 RP per ₹100 on groceries & departmental stores (capped at 5,000 RP/month)',
+    travelBenefits: 'Not verified',
+    diningBenefits: '5 RP per ₹100 on dining & movies',
+    forexMarkup: 'Not verified',
+    eligibility: 'Age 21–70 years; Salaried or Self-employed per SBI Card credit policy',
+    pros: ['Affordable ₹499 + GST entry fuel card with 4.25% BPCL value back', 'Instant point redemption at 1,200+ BPCL outlets'],
+    cons: ['No complimentary airport lounge access', 'Fee waiver threshold raised to ₹1L annual spend'],
+    officialUrl: 'https://www.sbicard.com/en/personal/credit-cards/travel/bpcl-sbi-card.page',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'sbi-flipkart',
+    bankName: 'SBI Card',
+    cardName: 'Flipkart SBI Card',
+    categories: ['Cashback Credit Cards', 'Shopping Credit Cards'],
+    cardGradient: 'from-blue-600 via-indigo-700 to-blue-950',
+    network: 'Visa / Mastercard',
+    joiningFee: '₹500 + GST',
+    annualFee: '₹500 + GST',
+    annualFeeNumeric: 500,
+    feeWaiverCondition: 'Renewal fee waived on ₹3,50,000 annual spend',
+    rewardPoints: 'Direct statement cashback',
+    cashback: '7.5% cashback on Myntra & 5% cashback on Flipkart (up to ₹4,000/quarter each); 1% elsewhere',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver on ₹500–₹4,000 (up to ₹400/statement cycle)',
+    shoppingOffers: '7.5% on Myntra + 5% on Flipkart + 10% instant sale discounts on eligible Flipkart sales',
+    travelBenefits: 'Not verified',
+    diningBenefits: 'Not verified',
+    forexMarkup: '3.5%',
+    eligibility: 'Not verified (check SBI Card official eligibility)',
+    pros: ['High 7.5% Myntra and 5% Flipkart direct cashback at ₹500 fee', 'Direct statement cashback credit'],
+    cons: ['Quarterly cashback cap of ₹4,000 per partner', 'High ₹3.5L spend required for fee waiver & no lounge access'],
+    officialUrl: 'https://www.sbicard.com/en/personal/credit-cards/shopping/flipkart-sbi-card.page',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+  {
+    slug: 'hdfc-swiggy-ornge',
+    bankName: 'HDFC Bank',
+    cardName: 'Swiggy Ornge HDFC Bank Credit Card',
+    categories: ['Dining Credit Cards', 'Cashback Credit Cards', 'Shopping Credit Cards'],
+    cardGradient: 'from-blue-700 via-indigo-800 to-orange-900',
+    network: 'Mastercard',
+    joiningFee: '₹500 + GST',
+    annualFee: '₹500 + GST',
+    annualFeeNumeric: 500,
+    feeWaiverCondition: 'Renewal fee waived on ₹1,50,000 annual spend',
+    rewardPoints: 'Direct statement cashback',
+    cashback: '5% cashback on Swiggy app (Food, Instamart, Dineout) & top online brands (up to ₹1,500/cycle); 1% elsewhere',
+    airportLoungeAccess: 'None',
+    fuelSurchargeWaiver: '1% fuel surcharge waiver (terms apply)',
+    shoppingOffers: '5% cashback on Amazon, Flipkart, Myntra, Nykaa, Croma, Reliance Digital, Netflix & more',
+    travelBenefits: '5% cashback on Cleartrip, Uber, Ixigo, Yatra & EaseMyTrip within monthly cap',
+    diningBenefits: '5% cashback on Swiggy food delivery, Instamart & Dineout',
+    forexMarkup: '3.5%',
+    eligibility: 'Salaried > ₹20,000/month or Self-employed per HDFC Bank policy',
+    pros: ['5% direct cashback across Swiggy AND major shopping/travel/OTT apps', 'Low ₹500 fee waived at ₹1.5L annual spend'],
+    cons: ['Monthly cap of ₹1,500 on 5% cashback category', 'No complimentary airport lounge access'],
+    officialUrl: 'https://www.hdfcbank.com/personal/pay/cards/credit-cards/swiggy-ornge-hdfc-bank-credit-card',
+    lastVerifiedDate: '2026-12-25',
+    isLifetimeFree: false,
+    hasLoungeAccess: false,
+  },
+];
+
+=====FILE: backend/config/db.js=====
+const mongoose = require('mongoose');
+const CreditCard = require('../models/CreditCard');
+const seedCards = require('../data/seedCards');
+
+const CARD_META_BY_SLUG = {
+  'amazon-pay-icici': { minAge: 18, maxAge: 65, minSalaryText: '₹30,000+/mo (Invite-only)', minSalaryNumeric: 30000, totalCommission: 0, userCashbackAmount: 0, affiliateUrl: '' },
+  'sbi-cashback-card': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1800, userCashbackAmount: 500, affiliateUrl: 'https://linkzip.in/92gv00' },
+  'hdfc-millennia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (check HDFC Bank)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/nb8lqjI' },
+  'hsbc-live-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Salaried in select cities (Not verified exact)', minSalaryNumeric: 0, totalCommission: 3000, userCashbackAmount: 800, affiliateUrl: 'https://bitli.in/gd8cahh' },
+  'federal-scapia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (digital check)', minSalaryNumeric: 0, totalCommission: 770, userCashbackAmount: 200, affiliateUrl: 'https://linkzip.in/efk86q' },
+  'indusind-tiger': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check IndusInd)', minSalaryNumeric: 0, totalCommission: 1600, userCashbackAmount: 400, affiliateUrl: 'https://linkzip.in/qg5719' },
+  'hdfc-regalia-gold': { minAge: 21, maxAge: 60, minSalaryText: 'Mid-to-high income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 2000, userCashbackAmount: 500, affiliateUrl: 'https://linkzip.in/k9dba6' },
+  'axis-atlas': { minAge: 21, maxAge: 65, minSalaryText: 'High income / check Axis availability', minSalaryNumeric: 0, totalCommission: 0, userCashbackAmount: 0, affiliateUrl: '' },
+  'bpcl-sbi-octane': { minAge: 21, maxAge: 70, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/cu7FtQw' },
+  'hdfc-infinia-metal': { minAge: 21, maxAge: 65, minSalaryText: 'Invite-only Super Premium', minSalaryNumeric: 0, totalCommission: 0, userCashbackAmount: 0, affiliateUrl: '' },
+  'hdfc-pixel-play': { minAge: 21, maxAge: 60, minSalaryText: '₹25,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 25000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/8Aq5txz' },
+  'hdfc-upi-rupay': { minAge: 21, maxAge: 65, minSalaryText: 'Existing HDFC Credit Cardholder', minSalaryNumeric: 0, totalCommission: 1000, userCashbackAmount: 250, affiliateUrl: 'https://bitli.in/Ug2j2tp' },
+  'idfc-first-power': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/SbafXXK' },
+  'idfc-first-power-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/zCfxn9m' },
+  'idfc-first-millennia': { minAge: 21, maxAge: 65, minSalaryText: '₹25,000+/mo', minSalaryNumeric: 25000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/gi8Dc1U' },
+  'hdfc-shoppers-stop': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 20000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://linkzip.in/w3akdu' },
+  'bpcl-sbi-card': { minAge: 21, maxAge: 70, minSalaryText: 'Salaried / Self-Employed (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://linkzip.in/r3b2as' },
+  'sbi-flipkart': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1400, userCashbackAmount: 350, affiliateUrl: 'https://linkzip.in/e91df7' },
+  'hdfc-swiggy-ornge': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried)', minSalaryNumeric: 20000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://linkzip.in/buyw63' },
+};
+
+const LINKZIP_MIGRATE_SLUGS = new Set([
+  'hdfc-shoppers-stop', 'bpcl-sbi-card', 'hdfc-swiggy-ornge', 'sbi-flipkart',
+  'sbi-cashback-card', 'hdfc-regalia-gold', 'indusind-tiger', 'federal-scapia',
+]);
+
+const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(process.env.MONGO_URI);
+    console.log('MongoDB Connected: ' + conn.connection.host);
+
+    for (const sc of seedCards) {
+      const meta = CARD_META_BY_SLUG[sc.slug] || {};
+      const existing = await CreditCard.findOne({ slug: sc.slug });
+      if (!existing) {
+        await CreditCard.create({ ...sc, ...meta });
+      } else {
+        const updates = {};
+        if (LINKZIP_MIGRATE_SLUGS.has(sc.slug) && meta.affiliateUrl && (!existing.affiliateUrl || existing.affiliateUrl.includes('bitli.in'))) {
+          updates.affiliateUrl = meta.affiliateUrl;
+        } else if (!existing.affiliateUrl && meta.affiliateUrl) {
+          updates.affiliateUrl = meta.affiliateUrl;
+        }
+        if (existing.minAge === undefined) updates.minAge = meta.minAge ?? 21;
+        if (existing.maxAge === undefined) updates.maxAge = meta.maxAge ?? 65;
+        if (!existing.minSalaryText) updates.minSalaryText = meta.minSalaryText || 'Not verified';
+        if (existing.minSalaryNumeric === undefined) updates.minSalaryNumeric = meta.minSalaryNumeric ?? 0;
+        if (!existing.cibilRequirement) updates.cibilRequirement = '750+ recommended';
+        if (!existing.documentsRequired) updates.documentsRequired = 'PAN Card, Aadhaar, Salary Slip / ITR';
+        if (existing.totalCommission === undefined) updates.totalCommission = meta.totalCommission ?? 0;
+        if (existing.userCashbackAmount === undefined) updates.userCashbackAmount = meta.userCashbackAmount ?? 0;
+        if (Object.keys(updates).length > 0) {
+          await CreditCard.updateOne({ _id: existing._id }, { $set: updates });
+        }
+      }
+    }
+    console.log('All 19 credit cards synced in MongoDB.');
+  } catch (error) {
+    console.error('MongoDB Connection Error: ' + error.message);
+    process.exit(1);
+  }
+};
+
+module.exports = connectDB;
+
+=====FILE: backend/services/openaiAgentService.js=====
+const OpenAI = require('openai');
+const CreditCard = require('../models/CreditCard');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const getTodayDate = () => new Date().toISOString().split('T')[0];
+
+let cachedCards = null;
+let cacheTimestamp = 0;
+let cachedWorkingGeminiModel = null;
+
+async function getFastCards() {
+  const now = Date.now();
+  if (cachedCards && now - cacheTimestamp < 15000) return cachedCards;
+  cachedCards = await CreditCard.find().lean();
+  cacheTimestamp = now;
+  return cachedCards;
+}
+
+const COMPACT_CATALOG = `
+1. amazon-pay-icici | Amazon Pay ICICI Bank Credit Card | ₹0 Free | 5% Amazon Prime cashback
+2. sbi-cashback-card | CASHBACK SBI Card | ₹999+GST | 5% online cashback
+3. hdfc-millennia | HDFC Bank Millennia Credit Card | ₹1,000+GST | 5% Amazon/Flipkart/Myntra/Swiggy/Zomato
+4. hsbc-live-plus | HSBC Live+ Credit Card | ₹999+GST | 10% dining/food/groceries, domestic lounge
+5. federal-scapia | Scapia Federal Credit Card | ₹0 Free | 0% Forex, unlimited domestic lounge
+6. indusind-tiger | IndusInd Bank Tiger Credit Card | ₹0 Free | 8 domestic + 2 intl lounges/yr
+7. hdfc-regalia-gold | HDFC Bank Regalia Gold Credit Card | ₹2,500+GST | Domestic & intl lounges, SmartBuy travel
+8. axis-atlas | Axis Bank Atlas Credit Card | ₹5,000+GST | EDGE Miles for airlines & hotels, global lounges
+9. bpcl-sbi-octane | BPCL SBI Card Octane | ₹1,499+GST | 25 RP/₹100 BPCL fuel, 4 domestic lounges/yr
+10. hdfc-infinia-metal | HDFC Bank Infinia Metal Edition | ₹12,500+GST | Invite-only, unlimited global lounges
+11. hdfc-pixel-play | HDFC Bank PIXEL Play Credit Card | ₹500+GST | 5% chosen packs, 3% Amazon/Flipkart/PayZapp, 1% UPI
+12. hdfc-upi-rupay | HDFC Bank UPI RuPay Credit Card | ₹99+GST | 3% CashPoints groceries/dining on UPI
+13. idfc-first-power | IDFC FIRST Power Credit Card | ₹199+GST | Up to 5% HPCL fuel + RuPay UPI
+14. idfc-first-power-plus | IDFC FIRST Power+ Credit Card | ₹499+GST | Up to 6.5% HPCL fuel, domestic lounge
+15. idfc-first-millennia | IDFC FIRST Millennia Credit Card | ₹0 Free | Up to 10X online, 0% Forex, 4 railway lounges
+16. hdfc-shoppers-stop | Shoppers Stop HDFC Bank Credit Card | ₹299+GST | 3% Shoppers Stop + ₹500 voucher
+17. bpcl-sbi-card | BPCL SBI Card | ₹499+GST | 4.25% BPCL fuel value back
+18. sbi-flipkart | Flipkart SBI Card | ₹500+GST | 7.5% Myntra, 5% Flipkart cashback
+19. hdfc-swiggy-ornge | Swiggy Ornge HDFC Bank Credit Card | ₹500+GST | 5% Swiggy & major online apps
+`;
+
+const SYSTEM_INSTRUCTIONS = `
+You are CardCompass AI Assistant (Indian credit cards only). Reply concisely in clean English (under 110 words) directly answering the user's message.
+Rules: Credit cards & credit-card finance only. Never ask for card number, CVV, PIN, or OTP. Never invent fees.
+Catalog:
+${COMPACT_CATALOG}
+End with:
+\`\`\`json_payload
+{"followUpOptions":["Opt 1","Opt 2"],"extractedPreferences":{"annualFeePreference":"","categories":[],"needsLoungeAccess":false},"recommendedSlugs":[],"sources":[]}
+\`\`\`
+IMPORTANT: If the user asks about a specific card by name, ONLY put that exact card's slug in recommendedSlugs and answer ONLY about that card. Put 1 slug for recommendations, 2 only if comparing, or [] for greetings/general Q&A.
+`;
+
+// Ordered most-specific first so "bpcl octane" never matches "bpcl sbi card", and "idfc power+" never matches "idfc power"
+const CARD_KEYWORDS = [
+  { slug: 'bpcl-sbi-octane', terms: ['bpcl sbi card octane', 'bpcl octane', 'sbi octane', 'octane'] },
+  { slug: 'bpcl-sbi-card', terms: ['bpcl sbi card', 'sbi bpcl', 'bpcl sbi', 'bpcl'] },
+  { slug: 'idfc-first-power-plus', terms: ['idfc first power plus', 'idfc power plus', 'power plus', 'power+'] },
+  { slug: 'idfc-first-power', terms: ['idfc first power', 'idfc power', 'first power'] },
+  { slug: 'idfc-first-millennia', terms: ['idfc first millennia', 'idfc millennia', 'idfc first credit card', 'idfc first'] },
+  { slug: 'hdfc-swiggy-ornge', terms: ['swiggy ornge', 'hdfc swiggy', 'swiggy card', 'swiggy', 'ornge'] },
+  { slug: 'hdfc-shoppers-stop', terms: ['shoppers stop'] },
+  { slug: 'hdfc-pixel-play', terms: ['pixel play', 'hdfc pixel', 'pixel'] },
+  { slug: 'hdfc-upi-rupay', terms: ['hdfc upi rupay', 'hdfc rupay', 'upi rupay'] },
+  { slug: 'hdfc-regalia-gold', terms: ['regalia gold', 'regalia'] },
+  { slug: 'hdfc-infinia-metal', terms: ['infinia metal', 'infinia'] },
+  { slug: 'hdfc-millennia', terms: ['hdfc millennia', 'millennia'] },
+  { slug: 'sbi-flipkart', terms: ['flipkart sbi', 'sbi flipkart', 'flipkart card'] },
+  { slug: 'sbi-cashback-card', terms: ['cashback sbi', 'sbi cashback'] },
+  { slug: 'amazon-pay-icici', terms: ['amazon pay icici', 'amazon icici', 'amazon pay', 'icici amazon'] },
+  { slug: 'hsbc-live-plus', terms: ['hsbc live+', 'hsbc live plus', 'hsbc', 'live+', 'live plus'] },
+  { slug: 'federal-scapia', terms: ['scapia federal', 'scapia', 'federal bank'] },
+  { slug: 'indusind-tiger', terms: ['indusind tiger', 'tiger credit card', 'indusind', 'tiger'] },
+  { slug: 'axis-atlas', terms: ['axis atlas', 'axis bank atlas', 'atlas'] },
+];
+
+function findExplicitCardSlugs(text = '') {
+  const lower = text.toLowerCase();
+  const matched = [];
+  let remaining = lower;
+  for (const entry of CARD_KEYWORDS) {
+    const hit = entry.terms.find((t) => remaining.includes(t));
+    if (hit) {
+      matched.push(entry.slug);
+      // Remove matched phrase so shorter generic keywords don't double-match the same words
+      remaining = remaining.replace(hit, ' ');
+    }
+  }
+  return matched;
+}
+
+function inferPreferencesFromText(text = '', existing = {}, resetCategoriesIfNew = false) {
+  const lower = text.toLowerCase();
+  const prefs = { ...existing };
+
+  const detectedCats = [];
+  if (/\b(travel|flight|flights|airline|hotel|hotels|lounge|airport|trip|abroad|international|forex)\b/.test(lower)) detectedCats.push('Travel');
+  if (/\b(cashback|cash back|5%|10%|discount|offer|offers)\b/.test(lower)) detectedCats.push('Cashback');
+  if (/\b(shop|shopping|online|amazon|flipkart|myntra|ecommerce|e-commerce|ajio|nykaa)\b/.test(lower)) detectedCats.push('Shopping');
+  if (/\b(fuel|petrol|diesel|gas|bpcl|hpcl|pump)\b/.test(lower)) detectedCats.push('Fuel');
+  if (/\b(dining|food|restaurant|restaurants|grocer|groceries|swiggy|zomato|eat)\b/.test(lower)) detectedCats.push('Dining');
+  if (/\b(reward|rewards|points|miles|edge)\b/.test(lower)) detectedCats.push('Rewards');
+  if (/\b(lifestyle|movie|movies|bookmyshow|entertainment|wellness|cult)\b/.test(lower)) detectedCats.push('Lifestyle');
+
+  if (detectedCats.length > 0 && resetCategoriesIfNew) {
+    prefs.categories = detectedCats;
+  } else {
+    prefs.categories = Array.from(new Set([...(prefs.categories || []), ...detectedCats]));
+  }
+
+  if (/\b(lifetime free|no annual fee|zero fee|free card|0 fee|without fee)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Lifetime Free';
+    if (!prefs.categories.includes('Lifetime Free')) prefs.categories.push('Lifetime Free');
+  } else if (/\b(below 1000|below ₹1,000|under 1000|under ₹1,000|below 500|under 500|low annual fee|low fee|cheap|budget)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Below ₹1,000';
+  } else if (/\b(1,000–₹3,000|1000 to 3000|1000-3000|under 3000|below 3000|mid tier|mid-tier)\b/.test(lower)) {
+    prefs.annualFeePreference = '₹1,000–₹3,000';
+  } else if (/\b(above 3000|above ₹3,000|premium|luxury|high end)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Above ₹3,000';
+  }
+
+  if (/\b(lounge|airport)\b/.test(lower)) prefs.needsLoungeAccess = true;
+  prefs.rawQuery = text.trim();
+  return prefs;
+}
+
+const buildReply = (replyText, followUpOptions = [], recommendations = [], extractedPreferences = {}) => ({
+  replyText,
+  followUpOptions,
+  recommendations,
+  extractedPreferences,
+  researchMetadata: {
+    mode: 'demo_sample_data',
+    checkedDate: getTodayDate(),
+    sources: recommendations.map((r) => r.officialUrl).filter(Boolean),
+    extractedPreferences,
+  },
+});
+
+async function runContextualLocalAgent(userMessage, existingPreferences = {}) {
+  const trimmed = userMessage.trim();
+  const lower = trimmed.toLowerCase();
+
+  if (/^(hi+|hlo+|helo+|hello+|hey+|hai+|namaste|gm|ga|ge|gn|good morning|good afternoon|good evening|yo+)(\s+(bro|sir|friend|mate|team|ai|bot|assistant|there|everyone))?[!.,\s]*$/i.test(lower)) {
+    const greet = lower.includes('morning') ? 'Good morning!' : lower.includes('afternoon') ? 'Good afternoon!' : lower.includes('evening') ? 'Good evening!' : 'Hello!';
+    return buildReply(
+      `${greet} 👋 I'm the **CardCompass AI Assistant**.\n\nAsk me anything about credit cards — recommendations, specific card details, comparing cards, annual fees, or CIBIL score!`,
+      ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(how are you|how r u|how do you do|who are you|what is your name|what can you do|help me)\b/i.test(lower) && !/\b(card|credit)\b/i.test(lower)) {
+    return buildReply(
+      /\b(how are you|how r u|how do you do)\b/i.test(lower)
+        ? `I'm doing great, thanks for asking! 😊 Ask me about any credit card.`
+        : `I'm the **CardCompass AI Assistant**! 💳 I recommend the #1 best card for your needs, share exact card details, and compare cards side by side.`,
+      ['Best cashback credit card', 'Best travel credit card', 'What is CIBIL score?'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/^(thanks?|thank you|thx|tq|ty|ok+|okay|k|cool|nice|great|awesome|super|good|fine|got it|alright|bye+|see you|good night|good nyt|gn)(\s+(bro|sir|mate))?[!.,\s]*$/i.test(lower)) {
+    return buildReply(
+      /\b(bye|see you|good night|good nyt|gn)\b/i.test(lower)
+        ? `Goodbye! 👋 Come back anytime you need help with credit cards.`
+        : `You're welcome! 😊 Let me know if you want to check another card.`,
+      ['Compare top 2 cards', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (lower.includes('reset preferences') || lower === 'reset') {
+    return buildReply(`Preferences cleared! 🔄 What kind of credit card are you looking for?`, ['Best travel credit card', 'Best cashback credit card', 'Best card for fuel', 'Lifetime free credit cards'], [], {});
+  }
+
+  const allCards = await getFastCards();
+  const explicitSlugs = findExplicitCardSlugs(userMessage);
+
+  // Compare flow
+  if (/\b(compare|vs|versus|difference between)\b/i.test(lower)) {
+    if (/\b(visa|mastercard|rupay)\b/i.test(lower)) {
+      return buildReply(`**Visa / Mastercard vs RuPay:** Visa & Mastercard work globally. **RuPay** supports **Credit Card on UPI** (scan & pay via GPay/PhonePe/Paytm).`, ['Best travel credit card', 'Lifetime free credit cards'], [], existingPreferences);
+    }
+    const mergedPrefs = inferPreferencesFromText(userMessage, existingPreferences, true);
+    const pool = explicitSlugs.length >= 2
+      ? explicitSlugs.map((sl) => allCards.find((c) => c.slug === sl)).filter(Boolean)
+      : allCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore).slice(0, 2);
+    const [a, b] = pool;
+    if (a && b) {
+      return buildReply(
+        `**Comparison: ${a.cardName} vs ${b.cardName}**\n• **Annual Fee:** ${a.annualFee} vs ${b.annualFee}\n• **Lounge:** ${a.airportLoungeAccess} vs ${b.airportLoungeAccess}\n• **Rewards:** ${a.cashback !== 'Not verified' ? a.cashback : a.rewardPoints} **vs** ${b.cashback !== 'Not verified' ? b.cashback : b.rewardPoints}`,
+        ['Show Lifetime Free alternatives', 'Reset preferences'],
+        pool.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })),
+        mergedPrefs
+      );
+    }
+  }
+
+  // Exact named card asked -> ALWAYS return that exact card!
+  if (explicitSlugs.length > 0) {
+    const card = allCards.find((c) => c.slug === explicitSlugs[0]);
+    if (card) {
+      return buildReply(
+        `**${card.cardName}** (${card.bankName}):\n• **Annual Fee:** ${card.annualFee} (${card.feeWaiverCondition})\n• **Cashback / Rewards:** ${card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}\n• **Lounge Access:** ${card.airportLoungeAccess}\n• **Eligibility:** ${card.minSalaryText || card.eligibility}`,
+        ['Compare top 2 cards', 'Show Lifetime Free alternatives'],
+        [{ ...card, ...scoreCardForPreferences(card, existingPreferences) }],
+        existingPreferences
+      );
+    }
+  }
+
+  if (/\b(cibil|credit score)\b/i.test(lower)) {
+    return buildReply(`**CIBIL / Credit Score:** A 3-digit score (**300–900**) showing repayment reliability. **750+** gives the best card approval odds. Pay bills in full on time and keep usage under **30%** of your limit.`, ['Best card for beginners', 'Lifetime free credit cards'], [], existingPreferences);
+  }
+
+  if (/\b(minimum due|billing cycle|grace period|interest rate|late fee)\b/i.test(lower)) {
+    return buildReply(`**Total Due vs Minimum Due:** Pay **100% Total Amount Due** on time for **₹0 interest**. Paying only Minimum Due (~5%) avoids late fees, **but** banks charge **36%–45% p.a. interest** on the rest.`, ['How do credit cards work?', 'Best cashback credit card'], [], existingPreferences);
+  }
+
+  if (/\b(lifetime free|zero fee|free card|no annual fee)\b/i.test(lower) && !/\b(travel|lounge|cashback|shopping|fuel|dining|petrol)\b/i.test(lower)) {
+    const prefs = inferPreferencesFromText(userMessage, { annualFeePreference: 'Lifetime Free' }, true);
+    const topLtf = allCards.filter((c) => c.isLifetimeFree).map((c) => ({ ...c, ...scoreCardForPreferences(c, prefs) })).sort((a, b) => b.matchScore - a.matchScore)[0];
+    return buildReply(
+      topLtf ? `Your #1 **Lifetime Free (₹0 annual fee)** card is **${topLtf.cardName}** (${topLtf.matchScore}% match).` : 'No lifetime free cards found.',
+      ['Compare top 2 cards', 'Best card with airport lounge access'],
+      topLtf ? [topLtf] : [],
+      prefs
+    );
+  }
+
+  const currentMessagePrefs = inferPreferencesFromText(userMessage, {}, true);
+  const hasCardIntent =
+    currentMessagePrefs.categories.length > 0 ||
+    Boolean(currentMessagePrefs.annualFeePreference) ||
+    /\b(card|cards|credit|fee|lounge|cashback|reward|travel|flight|hotel|shop|fuel|petrol|dining|food|grocer|movie|forex|best|suggest|recommend|which)\b/i.test(lower);
+
+  if (!hasCardIntent) {
+    return buildReply(
+      `I'm your **CardCompass AI Assistant**, focused exclusively on **credit cards**. Ask me for any specific card (like HDFC Millennia, SBI Cashback, Scapia, Axis Atlas) or ask for the best card for travel, shopping, fuel, or dining!`,
+      ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  const effectivePrefs =
+    currentMessagePrefs.categories.length > 0
+      ? { ...currentMessagePrefs, annualFeePreference: currentMessagePrefs.annualFeePreference || existingPreferences.annualFeePreference }
+      : { ...existingPreferences, ...currentMessagePrefs, categories: existingPreferences.categories || [] };
+
+  const top = allCards
+    .map((card) => ({ ...card, ...scoreCardForPreferences(card, effectivePrefs) }))
+    .sort((a, b) => b.matchScore - a.matchScore)[0];
+
+  return buildReply(
+    `Your #1 best card for **${trimmed}** is **${top.cardName}** (**${top.matchScore}% match**) — ${top.annualFee} annual fee.\n\n**Why it fits best:** ${top.whyRecommended}`,
+    ['Compare top 2 cards', 'Show Lifetime Free alternatives', 'Reset preferences'],
+    [top],
+    effectivePrefs
+  );
+}
+
+function parseStructuredReply(rawOutput, message, existingPreferences) {
+  let parsedPayload = {
+    followUpOptions: [],
+    extractedPreferences: inferPreferencesFromText(message, existingPreferences, true),
+    recommendedSlugs: [],
+    sources: [],
+  };
+  let cleanReplyText = rawOutput;
+
+  const jsonMatch = rawOutput.match(/```json_payload\s*([\s\S]*?)```/);
+  if (jsonMatch && jsonMatch[1]) {
+    try {
+      parsedPayload = { ...parsedPayload, ...JSON.parse(jsonMatch[1].trim()) };
+      cleanReplyText = rawOutput.replace(/```json_payload[\s\S]*?```/, '').trim();
+    } catch {}
+  }
+  return { parsedPayload, cleanReplyText };
+}
+
+async function formatLiveAIResult(rawOutput, message, existingPreferences) {
+  const { parsedPayload, cleanReplyText } = parseStructuredReply(rawOutput, message, existingPreferences);
+  const mergedPrefs = inferPreferencesFromText(message, {
+    ...existingPreferences,
+    ...(parsedPayload.extractedPreferences && typeof parsedPayload.extractedPreferences === 'object' ? parsedPayload.extractedPreferences : {}),
+  }, true);
+
+  const explicitSlugs = findExplicitCardSlugs(message);
+  const isCompare = /\b(compare|vs|versus)\b/i.test(message);
+
+  // If user explicitly asked about a named card, strictly prioritize that exact card!
+  const targetSlugs = explicitSlugs.length > 0
+    ? (isCompare ? explicitSlugs.slice(0, 2) : [explicitSlugs[0]])
+    : (Array.isArray(parsedPayload.recommendedSlugs) ? parsedPayload.recommendedSlugs.map((x) => String(x)).filter(Boolean) : []);
+
+  let recommendations = [];
+  if (targetSlugs.length > 0) {
+    const allCards = await getFastCards();
+    const matchedCards = targetSlugs.map((sl) => allCards.find((c) => c.slug === sl)).filter(Boolean);
+    recommendations = matchedCards
+      .map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) }))
+      .slice(0, isCompare ? 2 : 1);
+  }
+
+  const rawSources = Array.isArray(parsedPayload.sources) && parsedPayload.sources.length > 0 ? parsedPayload.sources : recommendations.map((r) => r.officialUrl);
+  const cleanSources = rawSources.map((x) => (typeof x === 'string' ? x : (x && (x.url || x.link || x.officialUrl || x.name)) || '')).filter(Boolean).map(String);
+  const cleanFollowUps = (Array.isArray(parsedPayload.followUpOptions) ? parsedPayload.followUpOptions : []).map((o) => (typeof o === 'string' ? o : (o && (o.label || o.text || o.title)) || '')).filter(Boolean).map(String);
+
+  return {
+    replyText: cleanReplyText,
+    followUpOptions: cleanFollowUps,
+    recommendations,
+    extractedPreferences: mergedPrefs,
+    researchMetadata: { mode: 'live_ai_web_search', checkedDate: getTodayDate(), sources: cleanSources, extractedPreferences: mergedPrefs },
+  };
+}
+
+async function runCreditCardAgent({ message, history = [], existingPreferences = {} }) {
+  const recentHistory = history.slice(-4).map((m) => ({ role: m.role, content: m.content }));
+  const explicitSlugs = findExplicitCardSlugs(message);
+  const cardHint = explicitSlugs.length > 0
+    ? `\n[System Hint: User explicitly asked about slug(s): ${explicitSlugs.join(', ')}. Answer strictly about this exact card and put it in recommendedSlugs.]`
+    : '';
+
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 2600 });
+      const completion = await client.chat.completions.create({
+        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        max_tokens: 380,
+        messages: [
+          { role: 'system', content: SYSTEM_INSTRUCTIONS + cardHint },
+          ...recentHistory,
+          { role: 'user', content: message },
+        ],
+      });
+      const txt = completion.choices?.[0]?.message?.content;
+      if (txt) return formatLiveAIResult(txt, message, existingPreferences);
+    } catch (e) {
+      console.error('OpenAI Fast Error:', e.message);
+    }
+  }
+
+  if (process.env.GROQ_API_KEY) {
+    try {
+      const groqClient = new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1', timeout: 2600 });
+      const completion = await groqClient.chat.completions.create({
+        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+        max_tokens: 380,
+        messages: [
+          { role: 'system', content: SYSTEM_INSTRUCTIONS + cardHint },
+          ...recentHistory,
+          { role: 'user', content: message },
+        ],
+      });
+      const txt = completion.choices?.[0]?.message?.content;
+      if (txt) return formatLiveAIResult(txt, message, existingPreferences);
+    } catch (e) {
+      console.error('Groq Fast Error:', e.message);
+    }
+  }
+
+  if (process.env.GEMINI_API_KEY) {
+    const geminiClient = new OpenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      timeout: 2600,
+    });
+
+    const candidates = cachedWorkingGeminiModel
+      ? [cachedWorkingGeminiModel]
+      : [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'].filter(Boolean);
+
+    for (const m of candidates) {
+      try {
+        const payload = {
+          model: m,
+          max_tokens: 380,
+          messages: [
+            { role: 'system', content: SYSTEM_INSTRUCTIONS + cardHint },
+            ...recentHistory,
+            { role: 'user', content: message },
+          ],
+        };
+        if (m.includes('flash-lite')) payload.reasoning_effort = 'minimal';
+        else if (m.includes('3.8-flash')) payload.reasoning_effort = 'low';
+
+        const completion = await geminiClient.chat.completions.create(payload);
+        const txt = completion.choices?.[0]?.message?.content;
+        if (txt) {
+          cachedWorkingGeminiModel = m;
+          return formatLiveAIResult(txt, message, existingPreferences);
+        }
+      } catch (e) {
+        console.error('Gemini (' + m + ') Fast Error:', e.message);
+      }
+    }
+  }
+
+  return runContextualLocalAgent(message, existingPreferences);
+}
+
+module.exports = { runCreditCardAgent, inferPreferencesFromText };
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import {
+  Bookmark,
+  GitCompare,
+  ExternalLink,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ShieldCheck,
+  Gift,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+export const RecommendationCard: React.FC<{
+  card: CreditCard;
+  rank?: number;
+  onViewDetails?: (card: CreditCard) => void;
+}> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  const [eligOpen, setEligOpen] = useState(false);
+  const [age, setAge] = useState(24);
+  const [salary, setSalary] = useState(30000);
+  const [eligChecked, setEligChecked] = useState(false);
+
+  const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+
+  const minAge = card.minAge ?? 21;
+  const maxAge = card.maxAge ?? 65;
+  const minSal = card.minSalaryNumeric ?? 0;
+
+  const evaluateQuickEligibility = () => {
+    if (age < minAge || age > maxAge) {
+      return { ok: 'no', msg: `Requires age between ${minAge} and ${maxAge} years.` };
+    }
+    if (card.slug === 'hdfc-upi-rupay') {
+      return { ok: 'verify', msg: 'Available only for existing HDFC Bank credit cardholders.' };
+    }
+    if (minSal > 0) {
+      if (salary >= minSal) {
+        return { ok: 'yes', msg: `You meet the age (${minAge}–${maxAge}) and ₹${minSal.toLocaleString('en-IN')}+ monthly salary criteria!` };
+      }
+      return { ok: 'no', msg: `Requires ₹${minSal.toLocaleString('en-IN')}+ monthly salary.` };
+    }
+    return {
+      ok: 'verify',
+      msg: `Age (${minAge}–${maxAge}) looks good! Exact salary threshold is not published — verify on official bank page.`,
+    };
+  };
+
+  const quickResult = eligChecked ? evaluateQuickEligibility() : null;
+
+  return (
+    <div
+      className={`rounded-3xl border bg-white p-5 sm:p-6 transition-all duration-200 hover:shadow-md ${
+        rank === 1 ? 'border-blue-300 shadow-sm ring-1 ring-blue-100' : 'border-slate-200'
+      }`}
+    >
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-4 space-y-3.5">
+          {rank === 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5" /> #1 Best Match
+            </span>
+          )}
+
+          <CreditCardVisual card={card} />
+
+          {userCashback > 0 && (
+            <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-emerald-900">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                <Gift className="h-4 w-4 text-emerald-600 shrink-0" />
+                User Cashback Bonus
+              </span>
+              <span className="text-sm font-extrabold text-emerald-700">₹{userCashback}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => toggleSaveCard(card)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                saved ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-blue-600' : ''}`} />
+              {saved ? 'Saved' : 'Save'}
+            </button>
+
+            <button
+              onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                inCompare ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              {inCompare ? 'Compared' : 'Compare'}
+            </button>
+
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="col-span-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-200 transition"
+              >
+                Full Details &amp; Benefits
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">{card.bankName}</p>
+              <h3 className="text-xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h3>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {card.categories.slice(0, 3).map((cat) => (
+                  <span key={cat} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    {cat.replace(' Credit Cards', '')}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-navy-900 px-4 py-2 text-center text-white">
+                <p className="text-xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] text-blue-200 mt-0.5">Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <p className="rounded-2xl bg-blue-50/70 border border-blue-100 px-3.5 py-2.5 text-xs sm:text-sm text-navy-900">
+              <strong className="text-blue-700">Why it fits: </strong>{card.whyRecommended}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Joining / Annual Fee</p>
+              <p className="font-bold text-navy-900 mt-0.5">{card.annualFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Age Requirement</p>
+              <p className="font-bold text-navy-900 mt-0.5">{minAge} – {maxAge} yrs</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Min Salary / Income</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.minSalaryText || card.eligibility || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">CIBIL &amp; Docs</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.cibilRequirement || '750+ recommended'}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-xs space-y-1">
+            <p className="font-bold text-navy-900">Card Cashback &amp; Rewards</p>
+            <p className="text-slate-600 leading-relaxed">{card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}</p>
+            <p className="text-[11px] text-slate-500 pt-1">
+              <strong>Documents:</strong> {card.documentsRequired || 'PAN Card, Aadhaar, Salary Slip / ITR'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setEligOpen(!eligOpen)}
+              className="flex w-ful

@@ -4,6 +4,17 @@ const { scoreCardForPreferences } = require('../utils/scoringEngine');
 
 const otpStore = new Map();
 
+const LINKZIP_OVERRIDE_BY_SLUG = {
+  'federal-scapia': 'https://linkzip.in/efk86q',
+  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
+  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
+  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
+  'sbi-flipkart': 'https://linkzip.in/e91df7',
+  'sbi-cashback-card': 'https://linkzip.in/92gv00',
+  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
+  'indusind-tiger': 'https://linkzip.in/qg5719',
+};
+
 const sanitizeForPublicUser = (card) => {
   const { totalCommission, ...publicCard } = card;
   return publicCard;
@@ -98,10 +109,14 @@ exports.verifyApplyOtpAndTrack = async (req, res, next) => {
       status: 'Pending',
     });
 
+    const redirectUrl = card.affiliateUrl && !card.affiliateUrl.includes('bitli.in')
+      ? card.affiliateUrl
+      : (LINKZIP_OVERRIDE_BY_SLUG[card.slug] || card.affiliateUrl || card.officialUrl);
+
     res.json({
       success: true,
       application: app,
-      redirectUrl: card.affiliateUrl || card.officialUrl,
+      redirectUrl,
     });
   } catch (error) { next(error); }
 };

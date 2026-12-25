@@ -13,6 +13,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (res) => res,
+  async (err) => {
+    const orig = err.config;
+    if (err.response?.status === 401 && orig && !orig._retry && !orig.url?.includes('/auth/auto-session')) {
+      orig._retry = true;
+      try {
+        const { data } = await api.post('/auth/auto-session');
+        localStorage.setItem('cardcompass_token', data.token);
+        orig.headers.Authorization = `Bearer ${data.token}`;
+        return api(orig);
+      } catch {}
+    }
+    return Promise.reject(err);
+  }
+);
+
 export const authAPI = {
   autoSession: () => api.post('/auth/auto-session'),
 };
