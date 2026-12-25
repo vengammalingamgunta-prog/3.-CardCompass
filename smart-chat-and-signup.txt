@@ -1,0 +1,988 @@
+=====FILE: frontend/src/context/AuthContext.tsx=====
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, CreditCard } from '../types';
+import { authAPI, userAPI } from '../services/api';
+
+export interface SavedAccount {
+  provider: 'local' | 'google' | 'github';
+  email: string;
+  fullName: string;
+}
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string) => Promise<void>;
+  oauthLogin: (provider: 'google' | 'github', email: string, fullName?: string, password?: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+  toggleSaveCard: (card: CreditCard) => Promise<void>;
+  isCardSaved: (cardId: string) => boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const rememberAccount = (acc: SavedAccount) => {
+  try {
+    const existing: SavedAccount[] = JSON.parse(localStorage.getItem('cardcompass_known_accounts') || '[]');
+    const filtered = existing.filter((a) => a.email.toLowerCase() !== acc.email.toLowerCase());
+    localStorage.setItem('cardcompass_known_accounts', JSON.stringify([acc, ...filtered].slice(0, 8)));
+  } catch {}
+};
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('cardcompass_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = async () => {
+    if (!localStorage.getItem('cardcompass_token')) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const { data } = await userAPI.getProfile();
+      setUser(data.user);
+    } catch {
+      localStorage.removeItem('cardcompass_token');
+      setToken(null);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const { data } = await authAPI.login({ email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+    rememberAccount({ provider: 'local', email: data.user.email, fullName: data.user.fullName });
+  };
+
+  // Create Account now automatically signs in and opens Dashboard
+  const register = async (fullName: string, email: string, password: string) => {
+    const { data } = await authAPI.register({ fullName, email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+    rememberAccount({ provider: 'local', email: data.user.email, fullName: data.user.fullName });
+  };
+
+  const oauthLogin = async (provider: 'google' | 'github', email: string, fullName?: string, password?: string) => {
+    const { data } = await authAPI.oauth({ provider, email, fullName, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+    rememberAccount({ provider, email: data.user.email, fullName: data.user.fullName });
+  };
+
+  const logout = () => {
+    localStorage.removeItem('cardcompass_token');
+    window.location.replace('/');
+  };
+
+  const toggleSaveCard = async (card: CreditCard) => {
+    if (!token) throw new Error('Please sign in to save credit cards.');
+    const { data } = await userAPI.toggleSaveCard(card._id);
+    setUser((prev) => (prev ? { ...prev, savedCards: data.savedCards } : prev));
+  };
+
+  const isCardSaved = (cardId: string) => Boolean(user?.savedCards?.some((c) => c._id === cardId));
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, oauthLogin, logout, refreshProfile, toggleSaveCard, isCardSaved }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+};
+
+=====FILE: frontend/src/pages/AuthPage.tsx=====
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  Eye, EyeOff, Compass, Lock, Mail, User as UserIcon,
+  ArrowRight, ArrowLeft, Loader2, Plus, X,
+} from 'lucide-react';
+import { useAuth, SavedAccount } from '../context/AuthContext';
+import { authAPI } from '../services/api';
+
+const GoogleIcon = ({ size = 'h-4 w-4' }: { size?: string }) => (
+  <svg className={size} viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+  </svg>
+);
+
+const GitHubIcon = ({ size = 'h-4 w-4' }: { size?: string }) => (
+  <svg className={`${size} fill-current`} viewBox="0 0 24 24">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
+
+const AVATAR_COLORS = ['bg-orange-600', 'bg-blue-600', 'bg-emerald-600', 'bg-purple-600', 'bg-rose-600'];
+
+export const AuthPage: React.FC<{ mode: 'login' | 'register' }> = ({ mode }) => {
+  const { login, register, oauthLogin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectState = location.state as { notice?: string; from?: string } | null;
+
+  const isCreateAccount = mode === 'register';
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [error, setError] = useState('');
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const [notice, setNotice] = useState(redirectState?.notice || '');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [chooserProvider, setChooserProvider] = useState<'google' | 'github' | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newOauthEmail, setNewOauthEmail] = useState('');
+  const [newOauthPassword, setNewOauthPassword] = useState('');
+  const [showNewOauthPw, setShowNewOauthPw] = useState(false);
+  const [chooserError, setChooserError] = useState('');
+  const [oauthBusy, setOauthBusy] = useState(false);
+
+  useEffect(() => {
+    setError('');
+    setNotice(redirectState?.notice || '');
+    setForgotMode(false);
+    setAlreadyExists(false);
+    setPassword('');
+  }, [mode, location.state]);
+
+  const handleBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/');
+  };
+
+  const destination = redirectState?.from || '/dashboard';
+
+  const openAccountChooser = async (provider: 'google' | 'github') => {
+    setError('');
+    setChooserError('');
+    setShowAddForm(false);
+    setNewOauthEmail('');
+    setNewOauthPassword('');
+    setChooserProvider(provider);
+
+    let localList: SavedAccount[] = [];
+    try {
+      const all: SavedAccount[] = JSON.parse(localStorage.getItem('cardcompass_known_accounts') || '[]');
+      localList =
+        provider === 'google'
+          ? all.filter((a) => a.provider === 'google' || a.email.toLowerCase().endsWith('@gmail.com'))
+          : all.filter((a) => a.provider === 'github' || a.email.toLowerCase().includes('github'));
+    } catch {}
+
+    let hiddenSet = new Set<string>();
+    try {
+      hiddenSet = new Set(JSON.parse(localStorage.getItem('cardcompass_hidden_accounts') || '[]'));
+    } catch {}
+
+    try {
+      const { data } = await authAPI.getSuggestedAccounts(provider);
+      const serverList: SavedAccount[] = data.accounts || [];
+      const mergedMap = new Map<string, SavedAccount>();
+      [...localList, ...serverList].forEach((a) => {
+        const key = a.email.toLowerCase();
+        if (!hiddenSet.has(key) && !mergedMap.has(key)) mergedMap.set(key, a);
+      });
+      setSavedAccounts(Array.from(mergedMap.values()));
+    } catch {
+      setSavedAccounts(localList.filter((a) => !hiddenSet.has(a.email.toLowerCase())));
+    }
+  };
+
+  const removeSavedAccount = (targetEmail: string) => {
+    const key = targetEmail.toLowerCase();
+    try {
+      const all: SavedAccount[] = JSON.parse(localStorage.getItem('cardcompass_known_accounts') || '[]');
+      localStorage.setItem('cardcompass_known_accounts', JSON.stringify(all.filter((a) => a.email.toLowerCase() !== key)));
+      const hidden: string[] = JSON.parse(localStorage.getItem('cardcompass_hidden_accounts') || '[]');
+      if (!hidden.includes(key)) {
+        localStorage.setItem('cardcompass_hidden_accounts', JSON.stringify([...hidden, key]));
+      }
+      setSavedAccounts((prev) => prev.filter((a) => a.email.toLowerCase() !== key));
+    } catch {}
+  };
+
+  const completeOAuthLogin = async (provider: 'google' | 'github', targetEmail: string, targetName?: string, targetPassword?: string) => {
+    setOauthBusy(true);
+    setChooserError('');
+    try {
+      try {
+        const hidden: string[] = JSON.parse(localStorage.getItem('cardcompass_hidden_accounts') || '[]');
+        localStorage.setItem('cardcompass_hidden_accounts', JSON.stringify(hidden.filter((e) => e !== targetEmail.toLowerCase())));
+      } catch {}
+      await oauthLogin(provider, targetEmail, targetName, targetPassword);
+      setChooserProvider(null);
+      navigate('/dashboard', { replace: true });
+    } catch (err: any) {
+      setChooserError(err.response?.data?.message || 'Sign-in failed. Please check your email and password.');
+    } finally {
+      setOauthBusy(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+
+    if (!email.match(/^\S+@\S+\.\S+$/)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (forgotMode) {
+      setSubmitting(true);
+      try {
+        const { data } = await authAPI.forgotPassword(email);
+        setNotice(data.message);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Unable to process request.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (isCreateAccount && fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (!isCreateAccount) {
+        await login(email, password);
+      } else {
+        await register(fullName, email, password);
+      }
+      // Both Create Account and Sign In open Dashboard directly
+      navigate(destination, { replace: true });
+    } catch (err: any) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Invalid email or password.';
+      setError(msg);
+      if (isCreateAccount && (status === 409 || msg.toLowerCase().includes('already exists'))) {
+        setAlreadyExists(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+          <Link to="/" className="text-xs font-semibold text-slate-500 hover:text-navy-900">
+            Home
+          </Link>
+        </div>
+
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-extrabold text-navy-900">CardCompass</span>
+        </Link>
+
+        <h1 className="text-2xl font-bold text-center text-navy-900">
+          {forgotMode ? 'Reset Password' : isCreateAccount ? 'Create Account' : 'Sign In'}
+        </h1>
+        <p className="mt-1 text-center text-xs text-slate-500">
+          {forgotMode
+            ? 'Enter your email to receive reset instructions.'
+            : isCreateAccount
+            ? 'Create your account to open your CardCompass dashboard.'
+            : 'Enter your email and password to open your dashboard.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 space-y-2">
+            <p>{error}</p>
+            {alreadyExists && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate('/login', {
+                    replace: true,
+                    state: { notice: 'Already have an account? Please sign in below.', from: destination },
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-900 transition"
+              >
+                Go to Sign In <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {!forgotMode && isCreateAccount && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <div className="relative">
+                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Mahesh Kumar"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          {!forgotMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!forgotMode && !isCreateAccount && (
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={() => setForgotMode(true)}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition"
+          >
+            {submitting ? 'Please wait...' : forgotMode ? 'Send Reset Instructions' : isCreateAccount ? 'Create Account' : 'Sign In'}
+          </button>
+        </form>
+
+        {!forgotMode && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span>OR CONTINUE WITH</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => openAccountChooser('google')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <GoogleIcon /> Google
+              </button>
+              <button
+                type="button"
+                onClick={() => openAccountChooser('github')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              >
+                <GitHubIcon /> GitHub
+              </button>
+            </div>
+          </>
+        )}
+
+        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
+          {forgotMode ? (
+            <button onClick={() => setForgotMode(false)} className="font-semibold text-blue-600 hover:underline">
+              Back to Sign In
+            </button>
+          ) : isCreateAccount ? (
+            <div className="space-y-2">
+              <p>Already have an account?</p>
+              <Link
+                to="/login"
+                state={{ from: destination }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+              >
+                Sign In Instead <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p>Don&apos;t have an account yet?</p>
+              <Link
+                to="/signup"
+                state={{ from: destination }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+              >
+                Create Account <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {chooserProvider && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
+          <div className="relative my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#202124] p-7 sm:p-9 text-white shadow-2xl">
+            <button
+              onClick={() => setChooserProvider(null)}
+              className="absolute right-5 top-5 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col items-center text-center">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+                {chooserProvider === 'google' ? <GoogleIcon size="h-7 w-7" /> : <GitHubIcon size="h-7 w-7" />}
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight text-white capitalize">
+                {showAddForm ? `Add ${chooserProvider} account` : `Who's signing in with ${chooserProvider}?`}
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs text-slate-300">
+                {showAddForm
+                  ? 'Enter your email and password below. Your name is automatically set from your email.'
+                  : 'Choose a previously signed-in account below to open CardCompass, or click Add to create/use another email.'}
+              </p>
+            </div>
+
+            {chooserError && (
+              <div className="mx-auto mt-4 max-w-sm rounded-xl border border-rose-500/40 bg-rose-500/15 p-3 text-center text-xs font-medium text-rose-200">
+                {chooserError}
+              </div>
+            )}
+
+            {!showAddForm ? (
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+                {savedAccounts.map((acc, idx) => {
+                  const letter = (acc.fullName || acc.email || 'U').trim()[0].toUpperCase();
+                  const color = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                  return (
+                    <div
+                      key={acc.email}
+                      onClick={() => !oauthBusy && completeOAuthLogin(chooserProvider, acc.email, acc.fullName)}
+                      className="group relative flex h-44 w-40 cursor-pointer flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#2d2e30] p-4 text-center transition hover:bg-[#3c4043] hover:border-white/25"
+                    >
+                      <button
+                        type="button"
+                        title="Remove profile"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeSavedAccount(acc.email);
+                        }}
+                        className="absolute right-2 top-2 rounded-full p-1 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white transition"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+
+                      <div className={`flex h-16 w-16 items-center justify-center rounded-full ${color} text-2xl font-bold text-white shadow-md`}>
+                        {oauthBusy ? <Loader2 className="h-6 w-6 animate-spin" /> : letter}
+                      </div>
+
+                      <p className="mt-3 w-full truncate text-sm font-semibold text-white">{acc.fullName}</p>
+                      <p className="w-full truncate text-[11px] text-slate-400 mt-0.5">{acc.email}</p>
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => { setChooserError(''); setShowAddForm(true); }}
+                  className="flex h-44 w-40 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-500 bg-transparent p-4 text-center transition hover:border-slate-300 hover:bg-white/5"
+                >
+                  <span className="text-sm font-semibold text-slate-200">Add</span>
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-500/40 text-white">
+                    <Plus className="h-7 w-7" />
+                  </div>
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  completeOAuthLogin(chooserProvider, newOauthEmail, undefined, newOauthPassword);
+                }}
+                className="mx-auto mt-6 max-w-sm space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Email Address</label>
+                  <input
+                    type="email"
+                    value={newOauthEmail}
+                    onChange={(e) => setNewOauthEmail(e.target.value)}
+                    placeholder={chooserProvider === 'google' ? 'yourname@gmail.com' : 'yourname@github.com'}
+                    className="w-full rounded-xl border border-white/15 bg-[#2d2e30] px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-blue-400 focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+                  <div className="relative">
+                    <input
+                      type={showNewOauthPw ? 'text' : 'password'}
+                      value={newOauthPassword}
+                      onChange={(e) => setNewOauthPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      minLength={6}
+                      className="w-full rounded-xl border border-white/15 bg-[#2d2e30] px-3.5 pr-10 py-2.5 text-sm text-white placeholder-slate-400 focus:border-blue-400 focus:outline-none"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewOauthPw(!showNewOauthPw)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
+                    >
+                      {showNewOauthPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { setChooserError(''); setShowAddForm(false); }}
+                    className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/10 transition"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={oauthBusy}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60 transition"
+                  >
+                    {oauthBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {oauthBusy ? 'Signing in...' : 'Create & Open Dashboard'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+=====FILE: backend/services/openaiAgentService.js=====
+const OpenAI = require('openai');
+const CreditCard = require('../models/CreditCard');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const getTodayDate = () => new Date().toISOString().split('T')[0];
+
+const SYSTEM_INSTRUCTIONS = `
+You are the CardCompass AI Assistant, specialized strictly in Indian credit cards.
+STRICT RULES:
+1. Reply naturally and directly to whatever the user says (e.g. if they say "hi" or "hello", greet them back warmly; if they say "thanks", acknowledge politely; if they ask about a specific card, answer specifically about that card).
+2. Recommend ONLY CREDIT CARDS. Never recommend laptops, phones, insurance, hotels, or software.
+3. NEVER ask for card numbers, CVV, PIN, OTP, or banking passwords.
+4. NEVER invent fees, rewards, or eligibility. State "Not verified" if unconfirmed.
+5. Never mention OpenAI, model names, or technical API details to the user.
+
+At the very end include:
+\`\`\`json_payload
+{
+  "followUpOptions": ["Option 1", "Option 2"],
+  "extractedPreferences": { "annualFeePreference": "...", "categories": ["..."], "needsLoungeAccess": true },
+  "recommendedSlugs": ["slug-1", "slug-2"],
+  "sources": ["https://..."]
+}
+\`\`\`
+`;
+
+const agentTools = [
+  { type: 'web_search' },
+  {
+    type: 'function',
+    name: 'search_verified_cards_db',
+    description: 'Search CardCompass verified MongoDB credit card catalog.',
+    parameters: {
+      type: 'object',
+      properties: {
+        categoryKeyword: { type: 'string' },
+        maxAnnualFee: { type: 'number' },
+        needsLoungeAccess: { type: 'boolean' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'calculate_card_match_scores',
+    description: 'Score and rank credit card slugs transparently against extracted preferences.',
+    parameters: {
+      type: 'object',
+      properties: {
+        cardSlugs: { type: 'array', items: { type: 'string' } },
+        annualFeePreference: { type: 'string' },
+        categories: { type: 'array', items: { type: 'string' } },
+        needsLoungeAccess: { type: 'boolean' },
+        rawQuery: { type: 'string' },
+      },
+      required: ['cardSlugs'],
+      additionalProperties: false,
+    },
+  },
+];
+
+async function executeFunctionCall(name, args) {
+  if (name === 'search_verified_cards_db') {
+    const query = {};
+    if (typeof args.maxAnnualFee === 'number') query.annualFeeNumeric = { $lte: args.maxAnnualFee };
+    if (args.needsLoungeAccess === true) query.hasLoungeAccess = true;
+    let cards = await CreditCard.find(query).lean();
+    if (args.categoryKeyword) {
+      const kw = args.categoryKeyword.toLowerCase();
+      const filtered = cards.filter((c) => c.categories.some((cat) => cat.toLowerCase().includes(kw)));
+      if (filtered.length > 0) cards = filtered;
+    }
+    return cards;
+  }
+  if (name === 'calculate_card_match_scores') {
+    const cards = await CreditCard.find({ slug: { $in: args.cardSlugs || [] } }).lean();
+    return cards.map((card) => ({ slug: card.slug, cardName: card.cardName, ...scoreCardForPreferences(card, args) })).sort((a, b) => b.matchScore - a.matchScore);
+  }
+  return { error: 'Unknown tool' };
+}
+
+function inferPreferencesFromText(text = '', existing = {}) {
+  const lower = text.toLowerCase();
+  const prefs = { ...existing };
+  const cats = new Set(prefs.categories || []);
+  if (lower.includes('travel') || lower.includes('flight') || lower.includes('hotel') || lower.includes('lounge') || lower.includes('forex')) cats.add('Travel');
+  if (lower.includes('cashback')) cats.add('Cashback');
+  if (lower.includes('shop') || lower.includes('online') || lower.includes('amazon') || lower.includes('flipkart') || lower.includes('myntra')) cats.add('Shopping');
+  if (lower.includes('fuel') || lower.includes('petrol') || lower.includes('diesel') || lower.includes('bpcl')) cats.add('Fuel');
+  if (lower.includes('dining') || lower.includes('food') || lower.includes('restaurant') || lower.includes('grocery') || lower.includes('swiggy') || lower.includes('zomato')) cats.add('Dining');
+  if (lower.includes('reward') || lower.includes('points') || lower.includes('miles')) cats.add('Rewards');
+  if (lower.includes('lifestyle')) cats.add('Lifestyle');
+
+  if (lower.includes('lifetime free') || lower.includes('no annual fee') || lower.includes('zero fee') || lower.includes('free card')) {
+    prefs.annualFeePreference = 'Lifetime Free';
+    cats.add('Lifetime Free');
+  } else if (lower.includes('below ₹1,000') || lower.includes('below 1000') || lower.includes('under 1000') || lower.includes('low annual fee')) {
+    prefs.annualFeePreference = 'Below ₹1,000';
+  } else if (lower.includes('1,000–₹3,000') || lower.includes('1000 to 3000') || lower.includes('1000-3000') || lower.includes('under 3000')) {
+    prefs.annualFeePreference = '₹1,000–₹3,000';
+  } else if (lower.includes('above ₹3,000') || lower.includes('above 3000') || lower.includes('premium')) {
+    prefs.annualFeePreference = 'Above ₹3,000';
+  }
+  if (lower.includes('lounge')) prefs.needsLoungeAccess = true;
+
+  prefs.categories = Array.from(cats);
+  prefs.rawQuery = `${existing.rawQuery || ''} ${text}`.trim();
+  return prefs;
+}
+
+const CARD_KEYWORDS = [
+  { slug: 'amazon-pay-icici', terms: ['amazon pay', 'amazon icici', 'icici amazon'] },
+  { slug: 'sbi-cashback-card', terms: ['sbi cashback', 'cashback sbi'] },
+  { slug: 'hdfc-millennia', terms: ['millennia'] },
+  { slug: 'hsbc-live-plus', terms: ['hsbc', 'live+', 'live plus'] },
+  { slug: 'federal-scapia', terms: ['scapia', 'federal'] },
+  { slug: 'indusind-tiger', terms: ['tiger', 'indusind'] },
+  { slug: 'hdfc-regalia-gold', terms: ['regalia'] },
+  { slug: 'axis-atlas', terms: ['atlas', 'axis'] },
+  { slug: 'bpcl-sbi-octane', terms: ['bpcl', 'octane'] },
+  { slug: 'hdfc-infinia-metal', terms: ['infinia'] },
+];
+
+async function runContextualLocalAgent(userMessage, existingPreferences = {}) {
+  const trimmed = userMessage.trim();
+  const lower = trimmed.toLowerCase();
+
+  // 1. Greetings
+  if (/^(hi+|hlo+|hello+|hey+|hai+|namaste|good morning|good afternoon|good evening|yo+)[!.\s]*$/i.test(lower)) {
+    const greetingWord = lower.startsWith('good') ? trimmed : 'Hello!';
+    return {
+      replyText: `${greetingWord} 👋 How can I help you with credit cards today?\n\nYou can ask me about travel, cashback, online shopping, fuel, dining, lifetime-free cards, or specific cards like HDFC Millennia, SBI Cashback, or Scapia.`,
+      followUpOptions: ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards', 'Best card for dining & groceries'],
+      recommendations: [],
+      extractedPreferences: existingPreferences,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: existingPreferences },
+    };
+  }
+
+  // 2. Conversational small-talk / identity
+  if (/\b(how are you|who are you|what can you do|what do you do|help me)\b/i.test(lower) && !lower.includes('card')) {
+    return {
+      replyText: `I'm doing great, thanks for asking! 😊 I'm your **CardCompass AI Assistant**.\n\nI can help you:\n• Find the best credit cards for travel, shopping, fuel, dining, or zero annual fees\n• Check joining fees, cashback rates, lounge access, and eligibility\n• Compare credit cards side by side\n\nWhat kind of credit card are you looking for?`,
+      followUpOptions: ['Best card with airport lounge access', 'Lifetime free cards', 'Best card for online shopping'],
+      recommendations: [],
+      extractedPreferences: existingPreferences,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: existingPreferences },
+    };
+  }
+
+  // 3. Thanks / Closing / Casual acknowledgement
+  if (/^(thanks?|thank you|thx|ok+|okay|cool|nice|great|awesome|super|good|bye+|see you)[!.\s]*$/i.test(lower)) {
+    const reply = lower.includes('bye')
+      ? `Goodbye! 👋 Feel free to come back anytime you want to compare or explore credit cards.`
+      : `You're welcome! 😊 Let me know if you'd like to compare cards, check annual fees, or search another category.`;
+    return {
+      replyText: reply,
+      followUpOptions: ['Compare top 2 cards', 'Show Lifetime Free alternatives'],
+      recommendations: [],
+      extractedPreferences: existingPreferences,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: existingPreferences },
+    };
+  }
+
+  // 4. Reset preferences
+  if (lower.includes('reset preferences') || lower === 'reset') {
+    return {
+      replyText: `Preferences cleared! 🔄 Tell me what you're looking for in your next credit card (for example: travel, cashback, fuel, or zero annual fee).`,
+      followUpOptions: ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards'],
+      recommendations: [],
+      extractedPreferences: {},
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: {} },
+    };
+  }
+
+  const allCards = await CreditCard.find().lean();
+
+  // 5. Specific card(s) asked about by name
+  const mentionedSlugs = CARD_KEYWORDS.filter((k) => k.terms.some((t) => lower.includes(t))).map((k) => k.slug);
+  if (mentionedSlugs.length > 0 && !lower.includes('compare')) {
+    const matched = allCards.filter((c) => mentionedSlugs.includes(c.slug));
+    const card = matched[0];
+    if (card) {
+      let specificNote = '';
+      if (lower.includes('fee') || lower.includes('charge')) {
+        specificNote = `**Fees for ${card.cardName}:**\n• Joining Fee: ${card.joiningFee}\n• Annual Fee: ${card.annualFee}\n• Fee Waiver: ${card.feeWaiverCondition}`;
+      } else if (lower.includes('lounge') || lower.includes('airport')) {
+        specificNote = `**Airport Lounge Access on ${card.cardName}:**\n${card.airportLoungeAccess}`;
+      } else if (lower.includes('cashback') || lower.includes('reward') || lower.includes('benefit')) {
+        specificNote = `**Benefits of ${card.cardName}:**\n• Cashback: ${card.cashback}\n• Rewards: ${card.rewardPoints}\n• Travel: ${card.travelBenefits}\n• Shopping: ${card.shoppingOffers}`;
+      } else if (lower.includes('eligib')) {
+        specificNote = `**Eligibility for ${card.cardName}:**\n${card.eligibility}`;
+      } else {
+        specificNote = `Here are the verified details for **${card.cardName}** (${card.bankName}):\n• **Annual Fee:** ${card.annualFee} (${card.feeWaiverCondition})\n• **Cashback / Rewards:** ${card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}\n• **Lounge Access:** ${card.airportLoungeAccess}`;
+      }
+      return {
+        replyText: specificNote,
+        followUpOptions: ['Compare top 2 cards', 'Show Lifetime Free alternatives'],
+        recommendations: matched.map((c) => ({ ...c, ...scoreCardForPreferences(c, existingPreferences) })),
+        extractedPreferences: existingPreferences,
+        researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: matched.map((m) => m.officialUrl), extractedPreferences: existingPreferences },
+      };
+    }
+  }
+
+  // 6. Compare request
+  if (lower.includes('compare')) {
+    const mergedPrefs = inferPreferencesFromText(userMessage, existingPreferences);
+    let pool = mentionedSlugs.length >= 2
+      ? allCards.filter((c) => mentionedSlugs.includes(c.slug))
+      : allCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore).slice(0, 2);
+    const [a, b] = pool;
+    if (a && b) {
+      return {
+        replyText: `Here is a quick comparison between **${a.cardName}** and **${b.cardName}**:\n\n• **Annual Fee:** ${a.cardName} (${a.annualFee}) vs ${b.cardName} (${b.annualFee})\n• **Lounge Access:** ${a.airportLoungeAccess} vs ${b.airportLoungeAccess}\n• **Rewards / Cashback:** ${a.cashback !== 'Not verified' ? a.cashback : a.rewardPoints} **vs** ${b.cashback !== 'Not verified' ? b.cashback : b.rewardPoints}\n\nYou can also click **Compare** on both cards to view the full 12-field table.`,
+        followUpOptions: ['Show Lifetime Free alternatives', 'Reset preferences'],
+        recommendations: pool.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })),
+        extractedPreferences: mergedPrefs,
+        researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [a.officialUrl, b.officialUrl], extractedPreferences: mergedPrefs },
+      };
+    }
+  }
+
+  // 7. Lifetime Free filter
+  if (lower.includes('lifetime free') || lower.includes('zero fee') || lower.includes('free card')) {
+    const mergedPrefs = inferPreferencesFromText(userMessage, { ...existingPreferences, annualFeePreference: 'Lifetime Free' });
+    const ltfCards = allCards
+      .filter((c) => c.isLifetimeFree)
+      .map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    return {
+      replyText: `Here are the **Lifetime Free (₹0 annual fee)** credit cards in our verified catalog:\n• **${ltfCards.map((c) => c.cardName).join('**, **')}**\n\n**${ltfCards[0]?.cardName}** ranks #1 (${ltfCards[0]?.matchScore}% match) based on your preferences.`,
+      followUpOptions: ['Compare top 2 cards', 'Best card with airport lounge access'],
+      recommendations: ltfCards,
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: ltfCards.map((c) => c.officialUrl), extractedPreferences: mergedPrefs },
+    };
+  }
+
+  // 8. Category / Requirement Search
+  const mergedPrefs = inferPreferencesFromText(userMessage, existingPreferences);
+  const hasCardIntent =
+    mergedPrefs.categories.length > 0 ||
+    Boolean(mergedPrefs.annualFeePreference) ||
+    /\b(card|credit|fee|lounge|cashback|reward|travel|flight|hotel|shop|fuel|petrol|dining|food|grocery|forex|best|suggest|recommend)\b/i.test(lower);
+
+  if (!hasCardIntent) {
+    return {
+      replyText: `I'm specialized strictly in **credit cards**! Could you tell me what you want to use your credit card for — like **travel & airport lounges**, **online shopping & cashback**, **dining**, **fuel**, or **lifetime free** cards?`,
+      followUpOptions: ['Best travel credit card', 'Best cashback credit card', 'Best card for fuel expenses', 'Lifetime free credit cards'],
+      recommendations: [],
+      extractedPreferences: existingPreferences,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: existingPreferences },
+    };
+  }
+
+  const needsFeeClarification =
+    !mergedPrefs.annualFeePreference &&
+    !lower.includes('any fee') &&
+    !lower.includes('best');
+
+  if (needsFeeClarification) {
+    return {
+      replyText: `Got it — you're looking for a credit card${mergedPrefs.categories.length ? ` focused on **${mergedPrefs.categories.join(', ')}**` : ''}. What is your preferred annual fee range?`,
+      followUpOptions: ['Lifetime Free', 'Below ₹1,000', '₹1,000–₹3,000', 'Above ₹3,000'],
+      recommendations: [],
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: mergedPrefs },
+    };
+  }
+
+  const scoredCards = allCards
+    .map((card) => ({ ...card, ...scoreCardForPreferences(card, mergedPrefs) }))
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 4);
+
+  const top = scoredCards[0];
+  return {
+    replyText: `For your requirements (${mergedPrefs.annualFeePreference || 'Any fee'}${mergedPrefs.categories.length ? `, ${mergedPrefs.categories.join(', ')}` : ''}), your best match is **${top.cardName}** (**${top.matchScore}% match**) — ${top.annualFee} annual fee.\n\n**Why it fits:** ${top.whyRecommended}`,
+    followUpOptions: ['Compare top 2 cards', 'Show Lifetime Free alternatives', 'Reset preferences'],
+    recommendations: scoredCards,
+    extractedPreferences: mergedPrefs,
+    researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: scoredCards.map((c) => c.officialUrl), extractedPreferences: mergedPrefs },
+  };
+}
+
+async function runCreditCardAgent({ message, history = [], existingPreferences = {} }) {
+  if (!process.env.OPENAI_API_KEY) return runContextualLocalAgent(message, existingPreferences);
+
+  try {
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const model = process.env.OPENAI_MODEL || 'gpt-4o';
+    const conversationInput = [
+      { role: 'developer', content: `Known preferences: ${JSON.stringify(existingPreferences)}. Date: ${getTodayDate()}.` },
+      ...history.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+      { role: 'user', content: message },
+    ];
+
+    let response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: conversationInput, tools: agentTools });
+    let iterations = 0;
+    let runningInput = [...conversationInput];
+
+    while (iterations < 4) {
+      const functionCalls = (response.output || []).filter((item) => item.type === 'function_call');
+      if (functionCalls.length === 0) break;
+      runningInput = [...runningInput, ...response.output];
+      for (const call of functionCalls) {
+        let parsedArgs = {};
+        try { parsedArgs = JSON.parse(call.arguments || '{}'); } catch {}
+        const toolResult = await executeFunctionCall(call.name, parsedArgs);
+        runningInput.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(toolResult) });
+      }
+      response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: runningInput, tools: agentTools });
+      iterations++;
+    }
+
+    const rawOutput = response.output_text || 'Unable to generate response.';
+    let parsedPayload = { followUpOptions: [], extractedPreferences: inferPreferencesFromText(message, existingPreferences), recommendedSlugs: [], sources: [] };
+    let cleanReplyText = rawOutput;
+
+    const jsonMatch = rawOutput.match(/```json_payload\s*([\s\S]*?)```/);
+    if (jsonMatch && jsonMatch[1]) {
+      try {
+        parsedPayload = { ...parsedPayload, ...JSON.parse(jsonMatch[1].trim()) };
+        cleanReplyText = rawOutput.replace(/```json_payload[\s\S]*?```/, '').trim();
+      } catch {}
+    }
+
+    const mergedPrefs = { ...existingPreferences, ...(parsedPayload.extractedPreferences || {}), rawQuery: `${existingPreferences.rawQuery || ''} ${message}`.trim() };
+    let recommendations = [];
+    if (Array.isArray(parsedPayload.recommendedSlugs) && parsedPayload.recommendedSlugs.length > 0) {
+      const matchedCards = await CreditCard.find({ slug: { $in: parsedPayload.recommendedSlugs } }).lean();
+      recommendations = matchedCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore);
+    }
+
+    return {
+      replyText: cleanReplyText,
+      followUpOptions: parsedPayload.followUpOptions || [],
+      recommendations,
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'live_ai_web_search', checkedDate: getTodayDate(), sources: parsedPayload.sources || recommendations.map((r) => r.officialUrl), extractedPreferences: mergedPrefs },
+    };
+  } catch (error) {
+    console.error('Agent Error:', error.message);
+    return runContextualLocalAgent(message, existingPreferences);
+  }
+}
+
+module.exports = { runCreditCardAgent, inferPreferencesFromText };

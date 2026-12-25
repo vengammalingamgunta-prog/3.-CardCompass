@@ -1,0 +1,586 @@
+=====FILE: backend/controllers/aiController.js=====
+const Conversation = require('../models/Conversation');
+const { runCreditCardAgent } = require('../services/openaiAgentService');
+const { containsSensitiveFinancialData, isOffTopicProductRequest } = require('../utils/securityFilter');
+
+exports.chatWithAgent = async (req, res, next) => {
+  try {
+    const { message, conversationId } = req.body;
+    if (!message || !message.trim()) return res.status(400).json({ success: false, message: 'Please enter a message.' });
+    if (containsSensitiveFinancialData(message)) {
+      return res.status(400).json({ success: false, message: 'Security Alert: Never share credit card numbers, CVV, PIN, OTP, or banking passwords.' });
+    }
+
+    let conversation = conversationId ? await Conversation.findOne({ _id: conversationId, user: req.user._id }) : null;
+    if (!conversation) {
+      conversation = await Conversation.create({
+        user: req.user._id,
+        title: message.slice(0, 48),
+        collectedPreferences: {},
+        messages: [],
+      });
+    }
+
+    if (isOffTopicProductRequest(message)) {
+      const refusal = `I saw you asked about **"${message.trim()}"** — I'm the **CardCompass AI Assistant**, specialized exclusively in **credit cards**! 💳\n\nI can't help with non-credit-card products, but feel free to ask me about credit card offers, fees, lounge access, CIBIL score, or card comparisons.`;
+      conversation.messages.push({ role: 'user', content: message });
+      conversation.messages.push({ role: 'assistant', content: refusal, followUpOptions: ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards'] });
+      await conversation.save();
+      return res.json({ success: true, conversation });
+    }
+
+    const result = await runCreditCardAgent({ message, history: conversation.messages, existingPreferences: conversation.collectedPreferences || {} });
+    conversation.collectedPreferences = result.extractedPreferences || {};
+    conversation.messages.push({ role: 'user', content: message });
+    conversation.messages.push({ role: 'assistant', content: result.replyText, followUpOptions: result.followUpOptions, recommendations: result.recommendations, researchMetadata: result.researchMetadata });
+    await conversation.save();
+
+    res.json({ success: true, conversation, recommendations: result.recommendations, researchMetadata: result.researchMetadata });
+  } catch (error) { next(error); }
+};
+
+exports.getChatHistory = async (req, res, next) => {
+  try {
+    const conversations = await Conversation.find({ user: req.user._id }).sort({ updatedAt: -1 }).limit(20);
+    res.json({ success: true, conversations });
+  } catch (error) { next(error); }
+};
+
+exports.clearConversation = async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    if (conversationId === 'all') await Conversation.deleteMany({ user: req.user._id });
+    else await Conversation.deleteOne({ _id: conversationId, user: req.user._id });
+    res.json({ success: true, message: 'Conversation history cleared.' });
+  } catch (error) { next(error); }
+};
+
+exports.finderQuery = async (req, res, next) => {
+  try {
+    const { query, followUpPreferences = {} } = req.body;
+    if (!query || !query.trim()) return res.status(400).json({ success: false, message: 'Describe what you want in a credit card.' });
+    if (containsSensitiveFinancialData(query)) return res.status(400).json({ success: false, message: 'Do not enter card numbers, CVV, PIN, or OTP.' });
+    if (isOffTopicProductRequest(query)) return res.status(400).json({ success: false, message: 'CardCompass evaluates and recommends credit cards only.' });
+
+    const result = await runCreditCardAgent({ message: query, history: [], existingPreferences: followUpPreferences });
+    res.json({ success: true, replyText: result.replyText, followUpOptions: result.followUpOptions, recommendations: result.recommendations, extractedPreferences: result.extractedPreferences, researchMetadata: result.researchMetadata });
+  } catch (error) { next(error); }
+};
+
+=====FILE: backend/services/openaiAgentService.js=====
+const OpenAI = require('openai');
+const CreditCard = require('../models/CreditCard');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const getTodayDate = () => new Date().toISOString().split('T')[0];
+
+const SYSTEM_INSTRUCTIONS = `
+You are the CardCompass AI Assistant, a friendly, intelligent Indian credit card advisor — reply naturally and helpfully just like ChatGPT.
+
+STRICT RULES:
+1. Reply directly and specifically to whatever the user just asked (greetings, follow-up questions, concepts like CIBIL score/billing cycle/forex/fee waivers, specific card doubts, or card recommendations). Never give a robotic template reply.
+2. Focus ONLY on credit cards and credit-card finance. If the user asks for unrelated topics, politely decline and bring them back to credit cards.
+3. NEVER ask for card numbers, CVV, PIN, OTP, or banking passwords.
+4. NEVER invent fees, reward rates, or eligibility rules. Say "Not verified" if unconfirmed.
+5. Never mention OpenAI, model names, or internal APIs.
+
+At the very end ALWAYS include:
+\`\`\`json_payload
+{
+  "followUpOptions": ["Relevant quick reply 1", "Relevant quick reply 2"],
+  "extractedPreferences": { "annualFeePreference": "", "categories": [], "needsLoungeAccess": false },
+  "recommendedSlugs": [],
+  "sources": []
+}
+\`\`\`
+`;
+
+const agentTools = [
+  { type: 'web_search' },
+  {
+    type: 'function',
+    name: 'search_verified_cards_db',
+    description: 'Search CardCompass verified MongoDB credit card catalog.',
+    parameters: {
+      type: 'object',
+      properties: {
+        categoryKeyword: { type: 'string' },
+        maxAnnualFee: { type: 'number' },
+        needsLoungeAccess: { type: 'boolean' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'calculate_card_match_scores',
+    description: 'Score and rank credit card slugs transparently against extracted preferences.',
+    parameters: {
+      type: 'object',
+      properties: {
+        cardSlugs: { type: 'array', items: { type: 'string' } },
+        annualFeePreference: { type: 'string' },
+        categories: { type: 'array', items: { type: 'string' } },
+        needsLoungeAccess: { type: 'boolean' },
+        rawQuery: { type: 'string' },
+      },
+      required: ['cardSlugs'],
+      additionalProperties: false,
+    },
+  },
+];
+
+async function executeFunctionCall(name, args) {
+  if (name === 'search_verified_cards_db') {
+    const query = {};
+    if (typeof args.maxAnnualFee === 'number') query.annualFeeNumeric = { $lte: args.maxAnnualFee };
+    if (args.needsLoungeAccess === true) query.hasLoungeAccess = true;
+    let cards = await CreditCard.find(query).lean();
+    if (args.categoryKeyword) {
+      const kw = args.categoryKeyword.toLowerCase();
+      const filtered = cards.filter((c) => c.categories.some((cat) => cat.toLowerCase().includes(kw)));
+      if (filtered.length > 0) cards = filtered;
+    }
+    return cards;
+  }
+  if (name === 'calculate_card_match_scores') {
+    const cards = await CreditCard.find({ slug: { $in: args.cardSlugs || [] } }).lean();
+    return cards.map((card) => ({ slug: card.slug, cardName: card.cardName, ...scoreCardForPreferences(card, args) })).sort((a, b) => b.matchScore - a.matchScore);
+  }
+  return { error: 'Unknown tool' };
+}
+
+function inferPreferencesFromText(text = '', existing = {}) {
+  const lower = text.toLowerCase();
+  const prefs = { ...existing };
+  const cats = new Set(prefs.categories || []);
+
+  if (/\b(travel|flight|flights|airline|hotel|hotels|lounge|airport|trip|abroad|international|forex)\b/.test(lower)) cats.add('Travel');
+  if (/\b(cashback|cash back|5%|10%|discount)\b/.test(lower)) cats.add('Cashback');
+  if (/\b(shop|shopping|online|amazon|flipkart|myntra|ecommerce|e-commerce|ajio|nykaa)\b/.test(lower)) cats.add('Shopping');
+  if (/\b(fuel|petrol|diesel|gas|bpcl|pump)\b/.test(lower)) cats.add('Fuel');
+  if (/\b(dining|food|restaurant|restaurants|grocer|groceries|swiggy|zomato|eat)\b/.test(lower)) cats.add('Dining');
+  if (/\b(reward|rewards|points|miles|edge)\b/.test(lower)) cats.add('Rewards');
+  if (/\b(lifestyle|movie|movies|bookmyshow|entertainment|wellness|cult)\b/.test(lower)) cats.add('Lifestyle');
+
+  if (/\b(lifetime free|no annual fee|zero fee|free card|0 fee|without fee)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Lifetime Free';
+    cats.add('Lifetime Free');
+  } else if (/\b(below 1000|below ₹1,000|under 1000|under ₹1,000|below 500|under 500|low annual fee|low fee|cheap|budget)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Below ₹1,000';
+  } else if (/\b(1,000–₹3,000|1000 to 3000|1000-3000|under 3000|below 3000|mid tier|mid-tier)\b/.test(lower)) {
+    prefs.annualFeePreference = '₹1,000–₹3,000';
+  } else if (/\b(above 3000|above ₹3,000|premium|luxury|high end)\b/.test(lower)) {
+    prefs.annualFeePreference = 'Above ₹3,000';
+  }
+
+  if (/\b(lounge|airport)\b/.test(lower)) prefs.needsLoungeAccess = true;
+
+  prefs.categories = Array.from(cats);
+  prefs.rawQuery = `${existing.rawQuery || ''} ${text}`.trim();
+  return prefs;
+}
+
+const CARD_KEYWORDS = [
+  { slug: 'amazon-pay-icici', terms: ['amazon pay', 'amazon icici', 'icici amazon', 'icici'] },
+  { slug: 'sbi-cashback-card', terms: ['sbi cashback', 'cashback sbi'] },
+  { slug: 'hdfc-millennia', terms: ['millennia'] },
+  { slug: 'hsbc-live-plus', terms: ['hsbc', 'live+', 'live plus'] },
+  { slug: 'federal-scapia', terms: ['scapia', 'federal'] },
+  { slug: 'indusind-tiger', terms: ['tiger', 'indusind'] },
+  { slug: 'hdfc-regalia-gold', terms: ['regalia'] },
+  { slug: 'axis-atlas', terms: ['atlas', 'axis'] },
+  { slug: 'bpcl-sbi-octane', terms: ['bpcl', 'octane'] },
+  { slug: 'hdfc-infinia-metal', terms: ['infinia'] },
+];
+
+const buildReply = (replyText, followUpOptions = [], recommendations = [], extractedPreferences = {}) => ({
+  replyText,
+  followUpOptions,
+  recommendations,
+  extractedPreferences,
+  researchMetadata: {
+    mode: 'demo_sample_data',
+    checkedDate: getTodayDate(),
+    sources: recommendations.map((r) => r.officialUrl).filter(Boolean),
+    extractedPreferences,
+  },
+});
+
+async function runContextualLocalAgent(userMessage, existingPreferences = {}) {
+  const trimmed = userMessage.trim();
+  const lower = trimmed.toLowerCase();
+
+  // 1. Greetings (supports "hi", "hlo", "hi bro", "hello anna", "good morning", etc.)
+  if (/^(hi+|hlo+|helo+|hello+|hey+|hai+|namaste|gm|ga|ge|gn|good morning|good afternoon|good evening|yo+)(\s+(bro|anna|sir|friend|mate|team|ai|bot|assistant|there|everyone))?[!.,\s]*$/i.test(lower)) {
+    const greet = lower.includes('morning') ? 'Good morning!' : lower.includes('afternoon') ? 'Good afternoon!' : lower.includes('evening') ? 'Good evening!' : 'Hello!';
+    return buildReply(
+      `${greet} 👋 I'm the **CardCompass AI Assistant**. How can I help you today?\n\nYou can ask me anything about credit cards — recommendations, comparing cards, annual fees, CIBIL score, lounge access, or how credit cards work!`,
+      ['Best travel credit card', 'Best cashback credit card', 'Lifetime free credit cards', 'How do credit cards work?'],
+      [],
+      existingPreferences
+    );
+  }
+
+  // 2. Conversational small-talk & identity
+  if (/\b(how are you|how r u|how do you do|ela unnav|who are you|what is your name|who made you|what can you do|what do you do|help me)\b/i.test(lower) && !/\b(card|credit)\b/i.test(lower)) {
+    if (/\b(how are you|how r u|how do you do|ela unnav)\b/i.test(lower)) {
+      return buildReply(
+        `I'm doing great, thanks for asking! 😊 Ready to help you with any credit card question.\n\nWhat would you like to know or compare today?`,
+        ['Best cashback credit card', 'Best travel credit card', 'What is CIBIL score?'],
+        [],
+        existingPreferences
+      );
+    }
+    return buildReply(
+      `I'm the **CardCompass AI Assistant**! 💳\n\nHere's what I can do for you:\n• Recommend credit cards tailored to your spending (travel, shopping, dining, fuel, zero fee)\n• Compare any two credit cards side by side\n• Explain credit card rules (CIBIL score, billing cycle, minimum due, forex markup, fee waivers, EMI, UPI on RuPay)`,
+      ['Compare HDFC Millennia and SBI Cashback', 'Lifetime free credit cards', 'What is minimum due?'],
+      [],
+      existingPreferences
+    );
+  }
+
+  // 3. Thanks / Casual confirmations / Goodbye
+  if (/^(thanks?|thank you|thx|tq|ty|ok+|okay|k|cool|nice|great|awesome|super|good|fine|got it|alright|bye+|see you|good night|good nyt)(\s+(bro|anna|sir|mate))?[!.,\s]*$/i.test(lower)) {
+    if (/\b(bye|see you|good night|good nyt)\b/i.test(lower)) {
+      return buildReply(`Goodbye! 👋 Take care, and come back anytime you want to compare or explore credit cards.`, [], [], existingPreferences);
+    }
+    if (/^(ok+|okay|k|fine|got it|alright)/.test(lower)) {
+      return buildReply(`Got it! 👍 Feel free to ask your next question — like comparing two cards, checking a card's annual fee, or asking about credit card rules.`, ['Compare top 2 cards', 'Best lifetime-free card'], [], existingPreferences);
+    }
+    return buildReply(`You're very welcome! 😊 Happy to help anytime. Would you like to check another card or compare options?`, ['Explore Lifetime Free cards', 'Compare top 2 cards'], [], existingPreferences);
+  }
+
+  // 4. Reset preferences
+  if (lower.includes('reset preferences') || lower === 'reset' || lower === 'clear preferences') {
+    return buildReply(
+      `Preferences cleared! 🔄 What kind of credit card would you like to look for now?`,
+      ['Best travel credit card', 'Best cashback credit card', 'Best card for fuel', 'Lifetime free credit cards'],
+      [],
+      {}
+    );
+  }
+
+  const allCards = await CreditCard.find().lean();
+
+  // 5. Compare two cards (either named cards or top 2 matches)
+  if (/\b(compare|vs|versus|difference between|which is better)\b/i.test(lower)) {
+    if (/\b(visa|mastercard|rupay)\b/i.test(lower)) {
+      return buildReply(
+        `**Visa vs Mastercard vs RuPay:**\n\n• **Visa & Mastercard:** Global networks accepted across almost every international website, airport, and merchant worldwide.\n• **RuPay:** India's domestic network by NPCI — uniquely supports **Credit Card on UPI** (scan & pay on GPay/PhonePe/Paytm!).\n\n**Pick RuPay** if you want UPI payments on credit, or **Visa/Mastercard** for international travel.`,
+        ['Best travel credit card', 'Lifetime free credit cards'],
+        [],
+        existingPreferences
+      );
+    }
+    if (/\b(cashback)\b/i.test(lower) && /\b(reward|rewards|points)\b/i.test(lower) && !CARD_KEYWORDS.some((k) => k.terms.some((t) => lower.includes(t)))) {
+      return buildReply(
+        `**Cashback vs Reward Points Credit Cards:**\n\n• **Cashback Cards** (like *CASHBACK SBI Card* or *Amazon Pay ICICI*): Simple direct percentage back as statement credit or balance — easy and transparent.\n• **Rewards Cards** (like *HDFC Regalia Gold* or *Axis Atlas*): Earn points/miles you redeem for flights, hotels, or vouchers — often giving higher value if you travel frequently.`,
+        ['Best cashback credit card', 'Best travel credit card'],
+        [],
+        existingPreferences
+      );
+    }
+
+    const mentionedSlugs = CARD_KEYWORDS.filter((k) => k.terms.some((t) => lower.includes(t))).map((k) => k.slug);
+    const mergedPrefs = inferPreferencesFromText(userMessage, existingPreferences);
+    const pool = mentionedSlugs.length >= 2
+      ? allCards.filter((c) => mentionedSlugs.includes(c.slug))
+      : allCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore).slice(0, 2);
+    const [a, b] = pool;
+    if (a && b) {
+      return buildReply(
+        `**Comparison: ${a.cardName} vs ${b.cardName}**\n\n• **Bank:** ${a.bankName} vs ${b.bankName}\n• **Annual Fee:** ${a.annualFee} vs ${b.annualFee}\n• **Fee Waiver:** ${a.feeWaiverCondition} vs ${b.feeWaiverCondition}\n• **Lounge Access:** ${a.airportLoungeAccess} vs ${b.airportLoungeAccess}\n• **Cashback / Rewards:** ${a.cashback !== 'Not verified' ? a.cashback : a.rewardPoints} **vs** ${b.cashback !== 'Not verified' ? b.cashback : b.rewardPoints}\n\nClick **Compare** on both cards below to open the full 12-field comparison table.`,
+        ['Show Lifetime Free alternatives', 'Reset preferences'],
+        pool.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })),
+        mergedPrefs
+      );
+    }
+  }
+
+  // 6. Specific Card Lookup by Name/Bank
+  const mentionedSlugs = CARD_KEYWORDS.filter((k) => k.terms.some((t) => lower.includes(t))).map((k) => k.slug);
+  if (mentionedSlugs.length > 0) {
+    const matched = allCards.filter((c) => mentionedSlugs.includes(c.slug));
+    const card = matched[0];
+    if (card) {
+      let specificNote = '';
+      if (/\b(fee|fees|charge|charges|cost|price|waiver|free)\b/i.test(lower)) {
+        specificNote = `**Fees for ${card.cardName}:**\n• **Joining Fee:** ${card.joiningFee}\n• **Annual Fee:** ${card.annualFee}\n• **Fee Waiver:** ${card.feeWaiverCondition}`;
+      } else if (/\b(lounge|airport|priority pass)\b/i.test(lower)) {
+        specificNote = `**Airport Lounge Access on ${card.cardName}:**\n${card.airportLoungeAccess}`;
+      } else if (/\b(forex|foreign|international|currency)\b/i.test(lower)) {
+        specificNote = `**Forex & International Benefits on ${card.cardName}:**\n• **Forex Markup:** ${card.forexMarkup}\n• **Travel Benefits:** ${card.travelBenefits}`;
+      } else if (/\b(eligib|apply|salary|income|requirement|criteria|get)\b/i.test(lower)) {
+        specificNote = `**Eligibility & Application for ${card.cardName}:**\n• **Eligibility:** ${card.eligibility}\n• **Official Page:** Visit the bank link below to check current income/city requirements and apply safely.`;
+      } else if (/\b(pro|pros|con|cons|worth|good|bad|review)\b/i.test(lower)) {
+        specificNote = `**${card.cardName} — Pros & Cons:**\n• **Pros:** ${card.pros.join('; ')}\n• **Cons:** ${card.cons.join('; ')}`;
+      } else if (/\b(fuel|petrol|diesel)\b/i.test(lower)) {
+        specificNote = `**Fuel Benefit on ${card.cardName}:**\n${card.fuelSurchargeWaiver}`;
+      } else {
+        specificNote = `**${card.cardName}** (${card.bankName}):\n• **Annual Fee:** ${card.annualFee} (${card.feeWaiverCondition})\n• **Cashback / Rewards:** ${card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}\n• **Lounge Access:** ${card.airportLoungeAccess}\n• **Shopping / Travel:** ${card.shoppingOffers !== 'Not verified' ? card.shoppingOffers : card.travelBenefits}`;
+      }
+      return buildReply(
+        specificNote,
+        [`What is the fee for ${card.cardName}?`, `Lounge access on ${card.cardName}`, 'Compare top 2 cards'],
+        matched.map((c) => ({ ...c, ...scoreCardForPreferences(c, existingPreferences) })),
+        existingPreferences
+      );
+    }
+  }
+
+  // 7. Educational & General Credit Card Q&A (ChatGPT-style specific answers)
+  if (/\b(how do credit cards work|what is a credit card|how does credit card work|advantages|benefits of credit card|uses of credit card|why use credit card)\b/i.test(lower)) {
+    return buildReply(
+      `**How a Credit Card Works & Why People Use It:**\n\n• **Buy Now, Pay Monthly:** The bank pays the merchant when you swipe/pay online, and sends you one monthly bill.\n• **Interest-Free Period:** Pay 100% of your bill before the due date and pay **₹0 interest** (up to 45–50 days free credit).\n• **Savings & Perks:** Earn cashback, reward points, airport lounge access, fuel waivers, and instant e-commerce discounts.\n• **Credit Score:** Paying on time builds a strong CIBIL score for future home/car loans.`,
+      ['What is CIBIL score?', 'What is minimum due?', 'Best card for beginners'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(cibil|credit score|score)\b/i.test(lower)) {
+    return buildReply(
+      `**About CIBIL / Credit Score:**\n\n• It's a 3-digit score (**300–900**) showing your repayment track record.\n• **750+** gives the best chance of credit card approvals.\n• **Tips to boost it:** Always pay full bill on time, keep monthly usage under **30%** of your credit limit, and avoid applying for multiple cards at once.`,
+      ['Best card for beginners', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(minimum due|minimum amount|billing cycle|statement|due date|grace period|interest|late fee|apr)\b/i.test(lower)) {
+    return buildReply(
+      `**Billing Cycle, Minimum Due & Interest Explained:**\n\n• **Total Amount Due:** Pay this in full every month to pay **₹0 interest**.\n• **Minimum Amount Due (~5%):** Only prevents a late-payment fee, **but** banks charge heavy interest (often 36%–42%+ p.a.) on the remaining unpaid balance and you lose your interest-free period.\n• Always pay the **Total Amount Due** before the due date.`,
+      ['How do credit cards work?', 'Best cashback credit card'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(limit|credit limit|increase limit)\b/i.test(lower)) {
+    return buildReply(
+      `**How Credit Limit Works:**\n\n• Your **Credit Limit** is the maximum amount you can spend on the card, decided by the bank based on your income, CIBIL score, and repayment history.\n• **Tip:** Keeping your spending below **30% of your limit** improves your credit score and makes you eligible for automatic limit enhancements after 6–12 months of on-time payments.`,
+      ['What is CIBIL score?', 'Best lifetime-free card'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(how to apply|apply for|documents|kyc|pan|aadhaar|salary|income)\b/i.test(lower) && !/\b(best|suggest|recommend|which)\b/i.test(lower)) {
+    return buildReply(
+      `**How to Apply Safely for a Credit Card:**\n\n1. Check basic eligibility (usually age 21+, PAN card, Aadhaar/address proof, and salary slip or ITR).\n2. Compare fees and perks here on CardCompass.\n3. Click the **Official Bank Page** link on your chosen card to apply directly on the bank's website.\n\n⚠️ *Never share your OTP, PIN, or CVV with third-party callers or agents.*`,
+      ['Best card for beginners', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(emi|no cost emi|no-cost emi|installment)\b/i.test(lower)) {
+    return buildReply(
+      `**Credit Card EMI & No-Cost EMI:**\n\n• You can convert big purchases into monthly installments (3–24 months).\n• Note that even on **No-Cost EMI**, banks usually charge a small **processing fee + 18% GST on the interest component**, so check the checkout breakdown before converting.`,
+      ['Best shopping credit card', 'Best cashback credit card'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(upi|scan and pay|gpay|phonepe|paytm)\b/i.test(lower)) {
+    return buildReply(
+      `**Credit Card on UPI:**\n\n• You can link **RuPay Credit Cards** to UPI apps (GPay, PhonePe, Paytm, BHIM) and scan merchant QR codes to pay directly from your credit limit!\n• Cards like **Scapia Federal**, **HDFC Millennia**, and **BPCL SBI Octane** are available in RuPay variants — verify variant availability on the bank's official page.`,
+      ['Tell me about Scapia Federal', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(forex|foreign|currency markup)\b/i.test(lower) && !/\b(best|recommend|suggest)\b/i.test(lower)) {
+    return buildReply(
+      `**Forex Markup Fee** is an extra **2%–3.5% + GST** charge banks add on international/foreign-currency transactions.\n\nIf you want **0% Forex Markup**, check out the **Scapia Federal Credit Card** (Lifetime Free).`,
+      ['Tell me about Scapia Federal', 'Best travel credit card'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(fee waiver|waive|waiver)\b/i.test(lower)) {
+    return buildReply(
+      `**How Annual Fee Waiver Works:**\nBanks waive your next year's annual fee if you cross a yearly spending milestone:\n• **HDFC Millennia:** ₹1,000 fee waived on ₹1,00,000 annual spend\n• **SBI Cashback / HSBC Live+ / BPCL Octane:** Fee waived on ₹2,00,000 annual spend\n• **Amazon Pay ICICI / Scapia / IndusInd Tiger:** **₹0 Lifetime Free** (no milestone needed!)`,
+      ['Show Lifetime Free alternatives', 'Best card below ₹1,000 fee'],
+      [],
+      existingPreferences
+    );
+  }
+
+  if (/\b(student|beginner|first card|no income|fresher|without salary)\b/i.test(lower)) {
+    const ltfCards = allCards.filter((c) => c.isLifetimeFree).map((c) => ({ ...c, ...scoreCardForPreferences(c, { annualFeePreference: 'Lifetime Free' }) }));
+    return buildReply(
+      `For **beginners, students, or first-time cardholders**, start with a **₹0 Lifetime Free** card (or an FD-backed secured card if you don't have income proof yet) so you build your CIBIL score with zero recurring cost.\n\nTop lifetime-free options to check:`,
+      ['What is CIBIL score?', 'Compare top 2 cards'],
+      ltfCards,
+      { annualFeePreference: 'Lifetime Free', categories: ['Lifetime Free'] }
+    );
+  }
+
+  // 8. Lifetime Free direct query
+  if (/\b(lifetime free|zero fee|free card|no annual fee)\b/i.test(lower) && !/\b(travel|lounge|cashback|shopping|fuel|dining)\b/i.test(lower)) {
+    const prefs = inferPreferencesFromText(userMessage, { annualFeePreference: 'Lifetime Free' });
+    const ltfCards = allCards.filter((c) => c.isLifetimeFree).map((c) => ({ ...c, ...scoreCardForPreferences(c, prefs) })).sort((a, b) => b.matchScore - a.matchScore);
+    return buildReply(
+      `Here are our **Lifetime Free (₹0 joining & ₹0 annual fee)** credit cards:\n• **${ltfCards.map((c) => c.cardName).join('**, **')}**\n\n**${ltfCards[0]?.cardName}** ranks #1 (${ltfCards[0]?.matchScore}% match).`,
+      ['Compare top 2 cards', 'Best card with airport lounge access'],
+      ltfCards,
+      prefs
+    );
+  }
+
+  // 9. Specific Category / Benefit Recommendation Query (only based on what the user ACTUALLY asked!)
+  const freshPrefs = inferPreferencesFromText(userMessage, existingPreferences);
+  const currentMessagePrefs = inferPreferencesFromText(userMessage, {});
+  const hasCardIntent =
+    currentMessagePrefs.categories.length > 0 ||
+    Boolean(currentMessagePrefs.annualFeePreference) ||
+    /\b(card|cards|credit|fee|lounge|cashback|reward|travel|flight|hotel|shop|fuel|petrol|dining|food|grocer|movie|forex|best|suggest|recommend|which)\b/i.test(lower);
+
+  if (!hasCardIntent) {
+    return buildReply(
+      `I see you wrote: **"${trimmed}"**.\n\nI'm your **CardCompass AI Assistant**, focused exclusively on **credit cards**. Ask me anything about credit cards — for example:\n• *"Which card is best for petrol or movies?"*\n• *"Compare HDFC Millennia and SBI Cashback"*\n• *"What is CIBIL score or minimum due?"*`,
+      ['Best travel credit card', 'Best cashback credit card', 'What is CIBIL score?', 'Lifetime free credit cards'],
+      [],
+      existingPreferences
+    );
+  }
+
+  const needsFeeClarification =
+    !freshPrefs.annualFeePreference &&
+    !lower.includes('any fee') &&
+    !lower.includes('best') &&
+    currentMessagePrefs.categories.length > 0;
+
+  if (needsFeeClarification) {
+    return buildReply(
+      `Got it — you're looking for a **${currentMessagePrefs.categories.join(', ')}** credit card. What is your preferred annual fee range?`,
+      ['Lifetime Free', 'Below ₹1,000', '₹1,000–₹3,000', 'Above ₹3,000'],
+      [],
+      freshPrefs
+    );
+  }
+
+  const scoredCards = allCards
+    .map((card) => ({ ...card, ...scoreCardForPreferences(card, freshPrefs) }))
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 4);
+
+  const top = scoredCards[0];
+  const second = scoredCards[1];
+  return buildReply(
+    `For **"${trimmed}"**, here are your top credit card matches:\n\n1. **${top.cardName}** (${top.matchScore}% match) — ${top.annualFee} annual fee. ${top.whyRecommended}\n${second ? `2. **${second.cardName}** (${second.matchScore}% match) — ${second.annualFee} annual fee.` : ''}`,
+    ['Compare top 2 cards', 'Show Lifetime Free alternatives', 'Reset preferences'],
+    scoredCards,
+    freshPrefs
+  );
+}
+
+function parseStructuredReply(rawOutput, message, existingPreferences) {
+  let parsedPayload = {
+    followUpOptions: [],
+    extractedPreferences: inferPreferencesFromText(message, existingPreferences),
+    recommendedSlugs: [],
+    sources: [],
+  };
+  let cleanReplyText = rawOutput;
+
+  const jsonMatch = rawOutput.match(/```json_payload\s*([\s\S]*?)```/);
+  if (jsonMatch && jsonMatch[1]) {
+    try {
+      parsedPayload = { ...parsedPayload, ...JSON.parse(jsonMatch[1].trim()) };
+      cleanReplyText = rawOutput.replace(/```json_payload[\s\S]*?```/, '').trim();
+    } catch {}
+  }
+  return { parsedPayload, cleanReplyText };
+}
+
+async function runCreditCardAgent({ message, history = [], existingPreferences = {} }) {
+  if (!process.env.OPENAI_API_KEY) return runContextualLocalAgent(message, existingPreferences);
+
+  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  const model = process.env.OPENAI_MODEL || 'gpt-4o';
+  const conversationInput = [
+    { role: 'developer', content: `Known preferences: ${JSON.stringify(existingPreferences)}. Date: ${getTodayDate()}.` },
+    ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+    { role: 'user', content: message },
+  ];
+
+  try {
+    let response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: conversationInput, tools: agentTools });
+    let iterations = 0;
+    let runningInput = [...conversationInput];
+
+    while (iterations < 4) {
+      const functionCalls = (response.output || []).filter((item) => item.type === 'function_call');
+      if (functionCalls.length === 0) break;
+      runningInput = [...runningInput, ...response.output];
+      for (const call of functionCalls) {
+        let parsedArgs = {};
+        try { parsedArgs = JSON.parse(call.arguments || '{}'); } catch {}
+        const toolResult = await executeFunctionCall(call.name, parsedArgs);
+        runningInput.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(toolResult) });
+      }
+      response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: runningInput, tools: agentTools });
+      iterations++;
+    }
+
+    const rawOutput = response.output_text || 'Unable to generate response.';
+    const { parsedPayload, cleanReplyText } = parseStructuredReply(rawOutput, message, existingPreferences);
+    const mergedPrefs = { ...existingPreferences, ...(parsedPayload.extractedPreferences || {}), rawQuery: `${existingPreferences.rawQuery || ''} ${message}`.trim() };
+
+    let recommendations = [];
+    if (Array.isArray(parsedPayload.recommendedSlugs) && parsedPayload.recommendedSlugs.length > 0) {
+      const matchedCards = await CreditCard.find({ slug: { $in: parsedPayload.recommendedSlugs } }).lean();
+      recommendations = matchedCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore);
+    }
+
+    return {
+      replyText: cleanReplyText,
+      followUpOptions: parsedPayload.followUpOptions || [],
+      recommendations,
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'live_ai_web_search', checkedDate: getTodayDate(), sources: parsedPayload.sources || recommendations.map((r) => r.officialUrl), extractedPreferences: mergedPrefs },
+    };
+  } catch (responsesError) {
+    console.error('Responses API fallback to Chat Completions:', responsesError.message);
+  }
+
+  try {
+    const completion = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: SYSTEM_INSTRUCTIONS },
+        ...history.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: message },
+      ],
+    });
+    const rawOutput = completion.choices?.[0]?.message?.content || 'Unable to generate response.';
+    const { parsedPayload, cleanReplyText } = parseStructuredReply(rawOutput, message, existingPreferences);
+    const mergedPrefs = { ...existingPreferences, ...(parsedPayload.extractedPreferences || {}), rawQuery: `${existingPreferences.rawQuery || ''} ${message}`.trim() };
+
+    let recommendations = [];
+    if (Array.isArray(parsedPayload.recommendedSlugs) && parsedPayload.recommendedSlugs.length > 0) {
+      const matchedCards = await CreditCard.find({ slug: { $in: parsedPayload.recommendedSlugs } }).lean();
+      recommendations = matchedCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore);
+    }
+
+    return {
+      replyText: cleanReplyText,
+      followUpOptions: parsedPayload.followUpOptions || [],
+      recommendations,
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'live_ai_web_search', checkedDate: getTodayDate(), sources: parsedPayload.sources || recommendations.map((r) => r.officialUrl), extractedPreferences: mergedPrefs },
+    };
+  } catch (chatError) {
+    console.error('Chat Completions Error:', chatError.message);
+    return runContextualLocalAgent(message, existingPreferences);
+  }
+}
+
+module.exports = { runCreditCardAgent, inferPreferencesFromText };

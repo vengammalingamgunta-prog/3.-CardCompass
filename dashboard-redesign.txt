@@ -1,0 +1,816 @@
+=====FILE: frontend/src/components/DashboardLayout.tsx=====
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Bot, Compass, GitCompare, Bookmark, User, Award, LogOut, Menu, X,
+  ShieldCheck, LayoutGrid, ArrowLeft, Home, Search, MessageSquare, ChevronRight, Sliders,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+import { aiAPI } from '../services/api';
+import { Conversation } from '../types';
+
+const navItems = [
+  { path: '/dashboard', label: 'Dashboard Home', icon: Home },
+  { path: '/assistant', label: 'AI Assistant', icon: Bot },
+  { path: '/finder', label: 'Card Finder', icon: Search },
+  { path: '/explore', label: 'Explore Categories', icon: LayoutGrid },
+  { path: '/recommendations', label: 'Recommendations', icon: Award },
+  { path: '/compare', label: 'Compare Cards', icon: GitCompare },
+  { path: '/saved', label: 'Saved Cards', icon: Bookmark },
+  { path: '/profile', label: 'Profile & Prefs', icon: User },
+];
+
+export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, logout, token } = useAuth();
+  const { compareList } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [recentChats, setRecentChats] = useState<Conversation[]>([]);
+
+  const isAssistantPage = location.pathname === '/assistant';
+
+  useEffect(() => {
+    if (drawerOpen && token) {
+      aiAPI.getHistory().then((res) => setRecentChats((res.data.conversations || []).slice(0, 5))).catch(() => {});
+    }
+  }, [drawerOpen, token]);
+
+  const handleBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/dashboard');
+  };
+
+  const initials = (user?.fullName || 'CC')
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      {/* Top Header Bar */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            {/* 3-Line Menu Trigger */}
+            <button
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open Menu"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-navy-900 hover:bg-slate-100 transition shadow-sm"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <button
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back
+            </button>
+
+            <Link to="/dashboard" className="hidden sm:flex items-center gap-2 pl-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+                <Compass className="h-4 w-4" />
+              </div>
+              <span className="text-base font-extrabold text-navy-900">CardCompass</span>
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/assistant"
+              className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition shadow-sm ${
+                isAssistantPage
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+              }`}
+            >
+              <Bot className="h-3.5 w-3.5" />
+              <span>AI Assistant</span>
+            </Link>
+
+            <button
+              onClick={() => setDrawerOpen(true)}
+              title="Account & Menu"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-navy-900 to-blue-700 text-xs font-bold text-white shadow-sm"
+            >
+              {initials}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Slide-out 3-Lines Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
+
+          <aside className="relative z-10 flex w-80 max-w-[85vw] flex-col bg-navy-900 text-slate-200 shadow-2xl overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
+                  <Compass className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-base font-bold text-white leading-none">CardCompass</p>
+                  <p className="text-[11px] text-blue-300 mt-0.5">Credit Card Guide</p>
+                </div>
+              </div>
+              <button onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Profile Details Card */}
+            {user && (
+              <div className="m-4 rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 text-sm font-bold text-white">
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">{user.fullName}</p>
+                    <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 font-semibold text-blue-200">
+                    Fee: {user.preferences?.annualFeePreference || 'Any'}
+                  </span>
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-200">
+                    Saved: {user.savedCards?.length || 0}
+                  </span>
+                  <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 font-semibold text-indigo-200">
+                    Compare: {compareList.length}
+                  </span>
+                </div>
+                <Link
+                  to="/profile"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition"
+                >
+                  <span className="inline-flex items-center gap-1.5"><Sliders className="h-3.5 w-3.5" /> Edit Preferences</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
+
+            {/* Navigation */}
+            <div className="px-3 space-y-1">
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Navigation</p>
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = location.pathname === item.path;
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setDrawerOpen(false)}
+                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                      active ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3"><Icon className="h-4 w-4" />{item.label}</span>
+                    {item.path === '/compare' && compareList.length > 0 && (
+                      <span className="rounded-full bg-blue-400/25 px-2 py-0.5 text-xs font-bold text-blue-200">{compareList.length}</span>
+                    )}
+                    {item.path === '/saved' && (user?.savedCards?.length || 0) > 0 && (
+                      <span className="rounded-full bg-emerald-400/25 px-2 py-0.5 text-xs font-bold text-emerald-200">{user?.savedCards?.length}</span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Recent Chat History inside Drawer */}
+            <div className="mt-5 px-4">
+              <p className="pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Chat History</p>
+              <div className="space-y-1.5">
+                {recentChats.length === 0 ? (
+                  <p className="text-xs text-slate-400">No recent conversations yet.</p>
+                ) : (
+                  recentChats.map((c) => (
+                    <button
+                      key={c._id}
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        navigate(`/assistant?conv=${c._id}`);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-left text-xs text-slate-200 hover:bg-white/10 transition"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 shrink-0 text-blue-300" />
+                      <span className="truncate">{c.title}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Security Reminder & Logout */}
+            <div className="mt-auto p-4 space-y-3 border-t border-white/10">
+              <div className="rounded-xl bg-white/5 p-3 text-[11px] text-slate-300 flex items-start gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Credit cards only. Never share card numbers, CVV, PIN, or OTP.</span>
+              </div>
+              {user && (
+                <button
+                  onClick={() => { setDrawerOpen(false); logout(); navigate('/login'); }}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500/15 py-2.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25 transition"
+                >
+                  <LogOut className="h-4 w-4" /> Sign Out
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Page Body */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+
+      {/* Floating Small AI Assistant Logo Button */}
+      {!isAssistantPage && (
+        <Link
+          to="/assistant"
+          title="Open AI Assistant"
+          className="group fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-gradient-to-br from-navy-900 via-blue-700 to-indigo-600 p-3.5 text-white shadow-xl ring-2 ring-white/80 transition-all duration-200 hover:scale-105 hover:pr-4"
+        >
+          <div className="relative flex h-6 w-6 items-center justify-center">
+            <Bot className="h-6 w-6" />
+            <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-300 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-sky-300" />
+            </span>
+          </div>
+          <span className="hidden text-xs font-bold tracking-wide group-hover:inline-block">AI Assistant</span>
+        </Link>
+      )}
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/DashboardHomePage.tsx=====
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+import { cardsAPI } from '../services/api';
+import { CreditCard, CardCategory } from '../types';
+import { CreditCardVisual } from '../components/CreditCardVisual';
+import {
+  Bot, Search, LayoutGrid, Award, GitCompare, Bookmark, User,
+  Plane, Percent, Gift, ShoppingBag, Fuel, Sparkles, Utensils, BadgeCheck, ArrowRight,
+} from 'lucide-react';
+
+const FEATURE_BLOCKS = [
+  { title: 'AI Assistant', desc: 'Chat interactively to get tailored credit card picks.', path: '/assistant', icon: Bot, badge: 'Interactive', accent: 'from-blue-600 to-indigo-600' },
+  { title: 'Card Finder', desc: 'Describe your lifestyle in plain words to find top matches.', path: '/finder', icon: Search, badge: 'Quick Match', accent: 'from-sky-600 to-blue-700' },
+  { title: 'Explore Categories', desc: 'Browse all 8 credit card categories & issuer perks.', path: '/explore', icon: LayoutGrid, badge: '8 Categories', accent: 'from-indigo-600 to-purple-600' },
+  { title: 'Recommendations', desc: 'View ranked cards with transparent match scores.', path: '/recommendations', icon: Award, badge: 'Ranked', accent: 'from-emerald-600 to-teal-600' },
+  { title: 'Compare Cards', desc: 'Side-by-side table of fees, rewards, lounge & forex.', path: '/compare', icon: GitCompare, badge: 'Up to 4', accent: 'from-violet-600 to-indigo-700' },
+  { title: 'Saved Cards', desc: 'Access your shortlisted cards anytime.', path: '/saved', icon: Bookmark, badge: 'Shortlist', accent: 'from-amber-600 to-orange-600' },
+  { title: 'Profile & Prefs', desc: 'Set annual fee budget, travel & shopping habits.', path: '/profile', icon: User, badge: 'Settings', accent: 'from-slate-700 to-navy-900' },
+];
+
+const CATEGORIES: { name: CardCategory; desc: string; icon: React.ComponentType<any>; color: string }[] = [
+  { name: 'Travel Credit Cards', desc: 'Flights, hotels & airport lounges', icon: Plane, color: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { name: 'Cashback Credit Cards', desc: 'Direct savings on daily spends', icon: Percent, color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { name: 'Rewards Credit Cards', desc: 'Points & milestone redemptions', icon: Gift, color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { name: 'Shopping Credit Cards', desc: 'Amazon, Flipkart & retail offers', icon: ShoppingBag, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  { name: 'Fuel Credit Cards', desc: 'Petrol savings & surcharge waiver', icon: Fuel, color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  { name: 'Lifestyle Credit Cards', desc: 'Entertainment, movies & wellness', icon: Sparkles, color: 'bg-pink-50 text-pink-700 border-pink-200' },
+  { name: 'Dining Credit Cards', desc: 'Restaurants, food delivery & groceries', icon: Utensils, color: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { name: 'Lifetime Free Credit Cards', desc: 'Zero joining & zero annual fee', icon: BadgeCheck, color: 'bg-teal-50 text-teal-700 border-teal-200' },
+];
+
+export const DashboardHomePage: React.FC = () => {
+  const { user } = useAuth();
+  const { compareList } = useApp();
+  const navigate = useNavigate();
+  const [featuredCards, setFeaturedCards] = useState<CreditCard[]>([]);
+
+  useEffect(() => {
+    cardsAPI.getAll().then((res) => setFeaturedCards((res.data.cards || []).slice(0, 3))).catch(() => {});
+  }, []);
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-8">
+        {/* Welcome Hero */}
+        <div className="rounded-3xl bg-gradient-to-br from-navy-900 via-blue-900 to-indigo-900 p-6 sm:p-8 text-white shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-300">CardCompass Dashboard</p>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold">
+                Welcome back, {user?.fullName?.split(' ')[0] || 'Member'} 👋
+              </h1>
+              <p className="mt-2 text-sm text-blue-100 max-w-xl">
+                Choose a tool below or pick any credit card category to discover, compare, and save the best card for your lifestyle.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 text-center">
+              <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <p className="text-xl font-extrabold">{user?.savedCards?.length || 0}</p>
+                <p className="text-[11px] text-blue-200">Saved Cards</p>
+              </div>
+              <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm">
+                <p className="text-xl font-extrabold">{compareList.length}</p>
+                <p className="text-[11px] text-blue-200">In Compare</p>
+              </div>
+              <Link
+                to="/assistant"
+                className="inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-navy-900 hover:bg-blue-50 transition shadow-sm"
+              >
+                <Bot className="h-4 w-4 text-blue-600" /> Open AI Assistant
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* All Pages as Interactive Blocks */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-navy-900">Quick Tools & Pages</h2>
+            <span className="text-xs font-medium text-slate-500">Click any block to open</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FEATURE_BLOCKS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${item.accent} text-white shadow-sm`}>
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                        {item.badge}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-navy-900 group-hover:text-blue-700 transition">{item.title}</h3>
+                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">{item.desc}</p>
+                  </div>
+                  <div className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600">
+                    Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* All 8 Credit Card Categories */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold text-navy-900">Credit Card Categories</h2>
+              <p className="text-xs text-slate-500">Explore verified cards tailored to each spending category</p>
+            </div>
+            <Link to="/explore" className="text-xs font-semibold text-blue-600 hover:underline">View All Cards →</Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <button
+                  key={cat.name}
+                  onClick={() => navigate(`/explore?category=${encodeURIComponent(cat.name)}`)}
+                  className="flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-blue-300 hover:shadow-md transition"
+                >
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${cat.color}`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-navy-900">{cat.name}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{cat.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Featured Blue Cards Showcase */}
+        {featuredCards.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-bold text-navy-900">Popular Credit Cards</h2>
+              <Link to="/recommendations" className="text-xs font-semibold text-blue-600 hover:underline">See Match Scores →</Link>
+            </div>
+            <div className="grid gap-5 md:grid-cols-3">
+              {featuredCards.map((card) => (
+                <div key={card._id} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+                  <CreditCardVisual card={card} compact />
+                  <div className="flex items-center justify-between text-xs pt-1">
+                    <span className="font-semibold text-slate-600">Annual Fee: <strong className="text-navy-900">{card.annualFee}</strong></span>
+                    <button onClick={() => navigate(`/explore?category=${encodeURIComponent(card.categories[0])}`)} className="font-bold text-blue-600 hover:underline">
+                      Explore →
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+};
+
+=====FILE: frontend/src/pages/ExploreCategoriesPage.tsx=====
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { cardsAPI } from '../services/api';
+import { CreditCard, CardCategory } from '../types';
+import { RecommendationCard } from '../components/RecommendationCard';
+import { CardDetailModal } from '../components/CardDetailModal';
+import { Plane, Percent, Gift, ShoppingBag, Fuel, Sparkles, Utensils, BadgeCheck, Search } from 'lucide-react';
+
+const CATEGORIES: { name: CardCategory; icon: React.ComponentType<any>; color: string }[] = [
+  { name: 'Travel Credit Cards', icon: Plane, color: 'bg-sky-50 text-sky-700 border-sky-200' },
+  { name: 'Cashback Credit Cards', icon: Percent, color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { name: 'Rewards Credit Cards', icon: Gift, color: 'bg-purple-50 text-purple-700 border-purple-200' },
+  { name: 'Shopping Credit Cards', icon: ShoppingBag, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  { name: 'Fuel Credit Cards', icon: Fuel, color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  { name: 'Lifestyle Credit Cards', icon: Sparkles, color: 'bg-pink-50 text-pink-700 border-pink-200' },
+  { name: 'Dining Credit Cards', icon: Utensils, color: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { name: 'Lifetime Free Credit Cards', icon: BadgeCheck, color: 'bg-teal-50 text-teal-700 border-teal-200' },
+];
+
+export const ExploreCategoriesPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCategory = searchParams.get('category') || 'All';
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
+  const [search, setSearch] = useState('');
+  const [cards, setCards] = useState<CreditCard[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [detailCard, setDetailCard] = useState<CreditCard | null>(null);
+
+  useEffect(() => {
+    const paramCat = searchParams.get('category');
+    if (paramCat) setSelectedCategory(paramCat);
+  }, [searchParams]);
+
+  useEffect(() => {
+    setLoading(true);
+    cardsAPI.getAll({ category: selectedCategory, search }).then((res) => setCards(res.data.cards || [])).finally(() => setLoading(false));
+  }, [selectedCategory, search]);
+
+  const handleCategorySelect = (name: string) => {
+    const next = selectedCategory === name ? 'All' : name;
+    setSelectedCategory(next);
+    if (next === 'All') setSearchParams({});
+    else setSearchParams({ category: next });
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-navy-900">Explore Credit Card Categories</h1>
+            <p className="text-sm text-slate-500">Browse verified credit cards across 8 core spending categories.</p>
+          </div>
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bank, card, or benefit..." className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {CATEGORIES.map((cat) => {
+            const Icon = cat.icon;
+            const active = selectedCategory === cat.name;
+            return (
+              <button key={cat.name} onClick={() => handleCategorySelect(cat.name)} className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition ${active ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-200' : 'border-slate-200 bg-white hover:border-blue-300'}`}>
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${cat.color}`}><Icon className="h-5 w-5" /></div>
+                <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-tight">{cat.name}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-semibold text-slate-700">Showing {cards.length} credit card{cards.length === 1 ? '' : 's'}{selectedCategory !== 'All' ? ` in ${selectedCategory}` : ''}</span>
+          {selectedCategory !== 'All' && <button onClick={() => handleCategorySelect(selectedCategory)} className="text-xs font-semibold text-blue-600 hover:underline">Show All Categories</button>}
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-sm text-slate-500">Loading credit cards...</div>
+        ) : cards.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">No credit cards matched your filter.</div>
+        ) : (
+          <div className="space-y-4">
+            {cards.map((card) => <RecommendationCard key={card._id} card={card} onViewDetails={setDetailCard} />)}
+          </div>
+        )}
+      </div>
+      <CardDetailModal card={detailCard} onClose={() => setDetailCard(null)} />
+    </DashboardLayout>
+  );
+};
+
+=====FILE: frontend/src/pages/AIAssistantPage.tsx=====
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { aiAPI } from '../services/api';
+import { ChatMessage, Conversation, CreditCard } from '../types';
+import { Send, Bot, User, Trash2, Loader2, Plus, MessageSquare } from 'lucide-react';
+import { RecommendationCard } from '../components/RecommendationCard';
+import { CardDetailModal } from '../components/CardDetailModal';
+
+const STARTER_PROMPTS = [
+  'I travel frequently. I need a credit card with airport lounge access, flight offers, hotel discounts and low annual fees.',
+  'Best lifetime-free credit card for online shopping and Amazon/Flipkart cashback.',
+  'I spend heavily on dining, food delivery, and groceries every month.',
+];
+
+export const AIAssistantPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | undefined>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { loadHistory(); }, [searchParams]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
+
+  const loadHistory = async () => {
+    try {
+      const { data } = await aiAPI.getHistory();
+      const convs: Conversation[] = data.conversations || [];
+      setConversations(convs);
+      const requestedId = searchParams.get('conv');
+      if (requestedId) {
+        const found = convs.find((c) => c._id === requestedId);
+        if (found) { setActiveConvId(found._id); setMessages(found.messages); return; }
+      }
+      if (convs.length > 0 && !activeConvId) {
+        setActiveConvId(convs[0]._id);
+        setMessages(convs[0].messages);
+      }
+    } catch {}
+  };
+
+  const sendMessage = async (textToSend?: string) => {
+    const text = (textToSend ?? input).trim();
+    if (!text || loading) return;
+    setError('');
+    if (!textToSend) setInput('');
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
+    setLoading(true);
+    try {
+      const { data } = await aiAPI.chat(text, activeConvId);
+      setActiveConvId(data.conversation._id);
+      setMessages(data.conversation.messages);
+      loadHistory();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to get response.');
+      setMessages((prev) => prev.slice(0, -1));
+    } finally { setLoading(false); }
+  };
+
+  const handleClear = async () => {
+    if (activeConvId) await aiAPI.clearHistory(activeConvId);
+    setActiveConvId(undefined);
+    setMessages([]);
+    loadHistory();
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-navy-900">AI Assistant</h1>
+            <p className="text-xs text-slate-500">Ask anything about credit cards, fees, rewards, lounge access, or eligibility.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => { setActiveConvId(undefined); setMessages([]); setError(''); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50 shadow-sm">
+              <Plus className="h-3.5 w-3.5" /> New Chat
+            </button>
+            <button onClick={handleClear} className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 shadow-sm">
+              <Trash2 className="h-3.5 w-3.5" /> Clear
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-12 items-start">
+          {/* Chat History Card */}
+          <div className="lg:col-span-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="px-1 pb-2 text-xs font-bold uppercase tracking-wider text-slate-400">Chat History</p>
+            <div className="space-y-1.5 max-h-[520px] overflow-y-auto">
+              {conversations.length === 0 && <p className="px-1 text-xs text-slate-400">No saved conversations yet.</p>}
+              {conversations.map((conv) => (
+                <button
+                  key={conv._id}
+                  onClick={() => { setActiveConvId(conv._id); setMessages(conv.messages); }}
+                  className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
+                    activeConvId === conv._id ? 'bg-blue-50 text-blue-700 font-semibold border border-blue-200' : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{conv.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Spacious Chat Panel */}
+          <div className="lg:col-span-9 flex flex-col rounded-3xl border border-slate-200 bg-white shadow-sm min-h-[560px]">
+            <div className="flex-1 p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[600px]">
+              {messages.length === 0 && (
+                <div className="mx-auto max-w-2xl py-6 text-center space-y-6">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md">
+                    <Bot className="h-8 w-8" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-navy-900">How can I help you find your next credit card?</h2>
+                    <p className="text-sm text-slate-500 mt-1.5">Tell me your spending habits, travel frequency, and preferred annual fee range.</p>
+                  </div>
+                  <div className="grid gap-2.5 text-left">
+                    {STARTER_PROMPTS.map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => sendMessage(p)}
+                        className="w-full rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs sm:text-sm font-medium text-navy-900 hover:border-blue-300 hover:bg-blue-50/60 transition"
+                      >
+                        “{p}”
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((msg, idx) => (
+                <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'assistant' && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-white"><Bot className="h-4 w-4" /></div>}
+                  <div className={`max-w-3xl space-y-3 ${msg.role === 'user' ? 'items-end flex flex-col' : ''}`}>
+                    <div className={`rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${msg.role === 'user' ? 'bg-gradient-to-r from-navy-900 to-blue-800 text-white' : 'bg-slate-100 text-slate-800'}`}>
+                      {msg.content}
+                    </div>
+                    {msg.followUpOptions && msg.followUpOptions.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {msg.followUpOptions.map((opt) => (
+                          <button key={opt} onClick={() => sendMessage(opt)} className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition">{opt}</button>
+                        ))}
+                      </div>
+                    )}
+                    {msg.recommendations && msg.recommendations.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        {msg.recommendations.map((card, i) => <RecommendationCard key={card._id} card={card} rank={i + 1} onViewDetails={setSelectedCard} />)}
+                      </div>
+                    )}
+                  </div>
+                  {msg.role === 'user' && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><User className="h-4 w-4" /></div>}
+                </div>
+              ))}
+
+              {loading && (
+                <div className="flex items-center gap-3 text-sm text-slate-500">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 text-white"><Loader2 className="h-4 w-4 animate-spin" /></div>
+                  <span>AI Assistant is checking matching credit cards...</span>
+                </div>
+              )}
+              {error && <div className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+              <div ref={bottomRef} />
+            </div>
+
+            <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="border-t border-slate-200 p-4 flex gap-2.5 bg-slate-50/50 rounded-b-3xl">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Describe your credit card needs (e.g., frequent flyer, lounge access, under ₹1,000 fee)..."
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-blue-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-5 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 transition"
+              >
+                <Send className="h-4 w-4" /><span className="hidden sm:inline">Send</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <CardDetailModal card={selectedCard} onClose={() => setSelectedCard(null)} />
+    </DashboardLayout>
+  );
+};
+
+=====FILE: frontend/src/components/Navbar.tsx=====
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Compass, LayoutDashboard } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export const Navbar: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 via-blue-700 to-indigo-600 text-white shadow-sm">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight text-navy-900">CardCompass</span>
+        </Link>
+
+        <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+          <Link to="/explore" className="hover:text-navy-900 transition">Explore Cards</Link>
+          <Link to="/finder" className="hover:text-navy-900 transition">Card Finder</Link>
+          <Link to="/compare" className="hover:text-navy-900 transition">Compare</Link>
+          <Link to="/recommendations" className="hover:text-navy-900 transition">Recommendations</Link>
+        </nav>
+
+        <div className="flex items-center gap-2.5">
+          {user ? (
+            <button onClick={() => navigate('/dashboard')} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-900 transition">
+              <LayoutDashboard className="h-4 w-4 text-blue-300" /> Open Dashboard
+            </button>
+          ) : (
+            <>
+              <Link to="/login" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-slate-50 transition">Sign In</Link>
+              <Link to="/signup" className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition">Sign Up</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { AuthPage } from './pages/AuthPage';
+import { DashboardHomePage } from './pages/DashboardHomePage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading CardCompass...</div>;
+  return token ? (
+    <>{children}</>
+  ) : (
+    <Navigate to="/login" replace state={{ notice: 'Please sign in first to access CardCompass.', from: location.pathname }} />
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/signup" element={<AuthPage mode="register" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+
+            <Route path="/dashboard" element={<ProtectedRoute><DashboardHomePage /></ProtectedRoute>} />
+            <Route path="/explore" element={<ProtectedRoute><ExploreCategoriesPage /></ProtectedRoute>} />
+            <Route path="/recommendations" element={<ProtectedRoute><RecommendationsPage /></ProtectedRoute>} />
+            <Route path="/compare" element={<ProtectedRoute><CompareCardsPage /></ProtectedRoute>} />
+            <Route path="/finder" element={<ProtectedRoute><AICardFinderPage /></ProtectedRoute>} />
+            <Route path="/assistant" element={<ProtectedRoute><AIAssistantPage /></ProtectedRoute>} />
+            <Route path="/saved" element={<ProtectedRoute><SavedCardsPage /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}

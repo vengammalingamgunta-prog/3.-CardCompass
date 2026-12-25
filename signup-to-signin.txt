@@ -1,0 +1,371 @@
+
+=====FILE: frontend/src/context/AuthContext.tsx=====
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, CreditCard } from '../types';
+import { authAPI, userAPI } from '../services/api';
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string) => Promise<void>;
+  oauthLogin: (provider: 'google' | 'github', email: string, fullName: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+  toggleSaveCard: (card: CreditCard) => Promise<void>;
+  isCardSaved: (cardId: string) => boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('cardcompass_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = async () => {
+    if (!localStorage.getItem('cardcompass_token')) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const { data } = await userAPI.getProfile();
+      setUser(data.user);
+    } catch {
+      localStorage.removeItem('cardcompass_token');
+      setToken(null);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const { data } = await authAPI.login({ email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  // Sign Up creates the account only — user must then Sign In
+  const register = async (fullName: string, email: string, password: string) => {
+    await authAPI.register({ fullName, email, password });
+  };
+
+  const oauthLogin = async (provider: 'google' | 'github', email: string, fullName: string) => {
+    const { data } = await authAPI.oauth({ provider, email, fullName });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('cardcompass_token');
+    setToken(null);
+    setUser(null);
+  };
+
+  const toggleSaveCard = async (card: CreditCard) => {
+    if (!token) throw new Error('Please sign in to save credit cards.');
+    const { data } = await userAPI.toggleSaveCard(card._id);
+    setUser((prev) => (prev ? { ...prev, savedCards: data.savedCards } : prev));
+  };
+
+  const isCardSaved = (cardId: string) => Boolean(user?.savedCards?.some((c) => c._id === cardId));
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, oauthLogin, logout, refreshProfile, toggleSaveCard, isCardSaved }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+};
+
+=====FILE: frontend/src/pages/AuthPage.tsx=====
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, Compass, Lock, Mail, User as UserIcon, ArrowRight, ArrowLeft, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authAPI } from '../services/api';
+
+const GoogleIcon = () => (
+  <svg className="h-4 w-4" viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
+
+export const AuthPage: React.FC<{ mode: 'login' | 'register' }> = ({ mode }) => {
+  const { login, register, oauthLogin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectState = location.state as { notice?: string; from?: string } | null;
+
+  const [tab, setTab] = useState<'signin' | 'signup'>(mode === 'register' ? 'signup' : 'signin');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [error, setError] = useState('');
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const [notice, setNotice] = useState(redirectState?.notice || '');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [oauthModal, setOauthModal] = useState<'google' | 'github' | null>(null);
+  const [oauthEmail, setOauthEmail] = useState('');
+  const [oauthName, setOauthName] = useState('');
+
+  useEffect(() => {
+    setTab(mode === 'register' ? 'signup' : 'signin');
+    setError('');
+    setNotice(redirectState?.notice || '');
+    setForgotMode(false);
+    setAlreadyExists(false);
+  }, [mode, location.state]);
+
+  const switchTab = (nextTab: 'signin' | 'signup', customNotice = '') => {
+    setTab(nextTab);
+    setForgotMode(false);
+    setError('');
+    setNotice(customNotice);
+    setAlreadyExists(false);
+    setPassword('');
+  };
+
+  const handleBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/');
+  };
+
+  const destination = redirectState?.from || '/dashboard';
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+    if (!email.match(/^\S+@\S+\.\S+$/)) { setError('Please enter a valid email address.'); return; }
+
+    if (forgotMode) {
+      setSubmitting(true);
+      try {
+        const { data } = await authAPI.forgotPassword(email);
+        setNotice(data.message);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Unable to process request.');
+      } finally { setSubmitting(false); }
+      return;
+    }
+
+    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (tab === 'signup' && fullName.trim().length < 2) { setError('Please enter your full name.'); return; }
+
+    setSubmitting(true);
+    try {
+      if (tab === 'signin') {
+        await login(email, password);
+        navigate(destination, { replace: true });
+      } else {
+        await register(fullName, email, password);
+        switchTab('signin', 'Sign up successful! Please sign in with your email and password.');
+      }
+    } catch (err: any) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Authentication failed. Check your credentials.';
+      setError(msg);
+      if (tab === 'signup' && (status === 409 || msg.toLowerCase().includes('already exists'))) {
+        setAlreadyExists(true);
+      }
+    } finally { setSubmitting(false); }
+  };
+
+  const handleOAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!oauthModal) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      await oauthLogin(oauthModal, oauthEmail, oauthName);
+      setOauthModal(null);
+      navigate(destination, { replace: true });
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Sign-in failed.');
+    } finally { setSubmitting(false); }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <button type="button" onClick={handleBack} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition">
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+          <Link to="/" className="text-xs font-semibold text-slate-500 hover:text-navy-900">Home</Link>
+        </div>
+
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-extrabold text-navy-900">CardCompass</span>
+        </Link>
+
+        {!forgotMode && (
+          <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 mb-6">
+            <button type="button" onClick={() => switchTab('signin')} className={`rounded-xl py-2 text-sm font-semibold transition ${tab === 'signin' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'}`}>
+              Sign In
+            </button>
+            <button type="button" onClick={() => switchTab('signup')} className={`rounded-xl py-2 text-sm font-semibold transition ${tab === 'signup' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'}`}>
+              Sign Up
+            </button>
+          </div>
+        )}
+
+        <h1 className="text-xl font-bold text-center text-navy-900">
+          {forgotMode ? 'Reset Password' : tab === 'signin' ? 'Welcome Back' : 'Create Your Account'}
+        </h1>
+        <p className="mt-1 text-center text-xs text-slate-500">
+          {forgotMode
+            ? 'Enter your email to receive reset instructions.'
+            : tab === 'signin'
+            ? 'Sign in to open your CardCompass dashboard.'
+            : 'Sign up first, then sign in to access your dashboard.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 space-y-2">
+            <p>{error}</p>
+            {alreadyExists && (
+              <button
+                type="button"
+                onClick={() => switchTab('signin', 'This email is already signed up. Please sign in below.')}
+                className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-900 transition"
+              >
+                Sign In Instead <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {!forgotMode && tab === 'signup' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <div className="relative">
+                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Mahesh Kumar" className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+            </div>
+          </div>
+
+          {!forgotMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 6 characters" className="w-full rounded-xl border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!forgotMode && tab === 'signin' && (
+            <div className="text-right">
+              <button type="button" onClick={() => setForgotMode(true)} className="text-xs font-semibold text-blue-600 hover:underline">Forgot password?</button>
+            </div>
+          )}
+
+          <button type="submit" disabled={submitting} className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition">
+            {submitting ? 'Please wait...' : forgotMode ? 'Send Reset Instructions' : tab === 'signin' ? 'Sign In' : 'Sign Up'}
+          </button>
+        </form>
+
+        {!forgotMode && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span>OR CONTINUE WITH</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => { setOauthModal('google'); setOauthEmail('mahesh.demo@gmail.com'); setOauthName('Mahesh Kumar'); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                <GoogleIcon /> Google
+              </button>
+              <button type="button" onClick={() => { setOauthModal('github'); setOauthEmail('mahesh.dev@github.com'); setOauthName('Mahesh Dev'); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+                <GitHubIcon /> GitHub
+              </button>
+            </div>
+          </>
+        )}
+
+        {forgotMode && (
+          <div className="mt-5 text-center text-xs">
+            <button onClick={() => setForgotMode(false)} className="font-semibold text-blue-600 hover:underline">Back to Sign In</button>
+          </div>
+        )}
+      </div>
+
+      {oauthModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-navy-900 capitalize">
+                {oauthModal === 'google' ? <GoogleIcon /> : <GitHubIcon />} Continue with {oauthModal}
+              </div>
+              <button onClick={() => setOauthModal(null)} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="mt-3 text-xs text-slate-500">Confirm your {oauthModal} account details below to sign in to CardCompass.</p>
+            <form onSubmit={handleOAuthSubmit} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <input type="text" value={oauthName} onChange={(e) => setOauthName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">{oauthModal === 'google' ? 'Google Email' : 'GitHub Email'}</label>
+                <input type="email" value={oauthEmail} onChange={(e) => setOauthEmail(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required />
+              </div>
+              <button type="submit" disabled={submitting} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition">
+                {submitting ? 'Connecting...' : `Continue as ${oauthName || 'User'}`}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

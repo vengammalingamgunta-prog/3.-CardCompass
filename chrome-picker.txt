@@ -1,0 +1,493 @@
+=====FILE: frontend/src/pages/AuthPage.tsx=====
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import {
+  Eye, EyeOff, Compass, Lock, Mail, User as UserIcon,
+  ArrowRight, ArrowLeft, Loader2, Plus, X,
+} from 'lucide-react';
+import { useAuth, SavedAccount } from '../context/AuthContext';
+import { authAPI } from '../services/api';
+
+const GoogleIcon = ({ size = 'h-4 w-4' }: { size?: string }) => (
+  <svg className={size} viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+  </svg>
+);
+
+const GitHubIcon = ({ size = 'h-4 w-4' }: { size?: string }) => (
+  <svg className={`${size} fill-current`} viewBox="0 0 24 24">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
+
+const AVATAR_COLORS = ['bg-orange-600', 'bg-blue-600', 'bg-emerald-600', 'bg-purple-600', 'bg-rose-600'];
+
+export const AuthPage: React.FC<{ mode: 'login' | 'register' }> = ({ mode }) => {
+  const { login, register, oauthLogin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectState = location.state as { notice?: string; from?: string } | null;
+
+  const isCreateAccount = mode === 'register';
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [error, setError] = useState('');
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const [notice, setNotice] = useState(redirectState?.notice || '');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Chrome-style Profile Chooser state
+  const [chooserProvider, setChooserProvider] = useState<'google' | 'github' | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newOauthName, setNewOauthName] = useState('');
+  const [newOauthEmail, setNewOauthEmail] = useState('');
+  const [oauthBusy, setOauthBusy] = useState(false);
+
+  useEffect(() => {
+    setError('');
+    setNotice(redirectState?.notice || '');
+    setForgotMode(false);
+    setAlreadyExists(false);
+    setPassword('');
+  }, [mode, location.state]);
+
+  const handleBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/');
+  };
+
+  const destination = redirectState?.from || '/dashboard';
+
+  const openAccountChooser = (provider: 'google' | 'github') => {
+    setError('');
+    try {
+      const all: SavedAccount[] = JSON.parse(localStorage.getItem('cardcompass_known_accounts') || '[]');
+      const filtered =
+        provider === 'google'
+          ? all.filter((a) => a.provider === 'google' || a.email.toLowerCase().endsWith('@gmail.com'))
+          : all.filter((a) => a.provider === 'github');
+      setSavedAccounts(filtered);
+    } catch {
+      setSavedAccounts([]);
+    }
+    setShowAddForm(false);
+    setNewOauthName('');
+    setNewOauthEmail('');
+    setChooserProvider(provider);
+  };
+
+  const removeSavedAccount = (targetEmail: string) => {
+    try {
+      const all: SavedAccount[] = JSON.parse(localStorage.getItem('cardcompass_known_accounts') || '[]');
+      const updated = all.filter((a) => a.email.toLowerCase() !== targetEmail.toLowerCase());
+      localStorage.setItem('cardcompass_known_accounts', JSON.stringify(updated));
+      setSavedAccounts((prev) => prev.filter((a) => a.email.toLowerCase() !== targetEmail.toLowerCase()));
+    } catch {}
+  };
+
+  const completeOAuthLogin = async (provider: 'google' | 'github', targetEmail: string, targetName: string) => {
+    setOauthBusy(true);
+    setError('');
+    try {
+      await oauthLogin(provider, targetEmail, targetName);
+      setChooserProvider(null);
+      navigate('/dashboard', { replace: true });
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Sign-in failed. Make sure backend is running.');
+    } finally {
+      setOauthBusy(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+
+    if (!email.match(/^\S+@\S+\.\S+$/)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (forgotMode) {
+      setSubmitting(true);
+      try {
+        const { data } = await authAPI.forgotPassword(email);
+        setNotice(data.message);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Unable to process request.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (isCreateAccount && fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (!isCreateAccount) {
+        await login(email, password);
+        navigate(destination, { replace: true });
+      } else {
+        await register(fullName, email, password);
+        setFullName('');
+        setEmail('');
+        setPassword('');
+        navigate('/login', {
+          replace: true,
+          state: {
+            notice: 'Account created! Please sign in with your email and password.',
+            from: destination,
+          },
+        });
+      }
+    } catch (err: any) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Invalid email or password.';
+      setError(msg);
+      if (isCreateAccount && (status === 409 || msg.toLowerCase().includes('already exists'))) {
+        setAlreadyExists(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+          <Link to="/" className="text-xs font-semibold text-slate-500 hover:text-navy-900">
+            Home
+          </Link>
+        </div>
+
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-extrabold text-navy-900">CardCompass</span>
+        </Link>
+
+        <h1 className="text-2xl font-bold text-center text-navy-900">
+          {forgotMode ? 'Reset Password' : isCreateAccount ? 'Create Account' : 'Sign In'}
+        </h1>
+        <p className="mt-1 text-center text-xs text-slate-500">
+          {forgotMode
+            ? 'Enter your email to receive reset instructions.'
+            : isCreateAccount
+            ? 'Create your account first, then sign in to open your dashboard.'
+            : 'Enter your email and password to open your dashboard.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 space-y-2">
+            <p>{error}</p>
+            {alreadyExists && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate('/login', {
+                    replace: true,
+                    state: { notice: 'Already have an account? Please sign in below.', from: destination },
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-900 transition"
+              >
+                Go to Sign In <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {!forgotMode && isCreateAccount && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <div className="relative">
+                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Mahesh Kumar"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          {!forgotMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!forgotMode && !isCreateAccount && (
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={() => setForgotMode(true)}
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition"
+          >
+            {submitting ? 'Please wait...' : forgotMode ? 'Send Reset Instructions' : isCreateAccount ? 'Create Account' : 'Sign In'}
+          </button>
+        </form>
+
+        {!forgotMode && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span>OR CONTINUE WITH</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => openAccountChooser('google')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <GoogleIcon /> Google
+              </button>
+              <button
+                type="button"
+                onClick={() => openAccountChooser('github')}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              >
+                <GitHubIcon /> GitHub
+              </button>
+            </div>
+          </>
+        )}
+
+        <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
+          {forgotMode ? (
+            <button onClick={() => setForgotMode(false)} className="font-semibold text-blue-600 hover:underline">
+              Back to Sign In
+            </button>
+          ) : isCreateAccount ? (
+            <div className="space-y-2">
+              <p>Already have an account?</p>
+              <Link
+                to="/login"
+                state={{ from: destination }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+              >
+                Sign In Instead <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p>Don&apos;t have an account yet?</p>
+              <Link
+                to="/signup"
+                state={{ from: destination }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+              >
+                Create Account <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Chrome-Style Profile Tile Chooser Modal */}
+      {chooserProvider && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-xl rounded-3xl border border-white/10 bg-[#202124] p-7 sm:p-9 text-white shadow-2xl">
+            <button
+              onClick={() => setChooserProvider(null)}
+              className="absolute right-5 top-5 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col items-center text-center">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/10">
+                {chooserProvider === 'google' ? <GoogleIcon size="h-7 w-7" /> : <GitHubIcon size="h-7 w-7" />}
+              </div>
+              <h2 className="text-2xl font-bold tracking-tight text-white capitalize">
+                Who&apos;s signing in with {chooserProvider}?
+              </h2>
+              <p className="mt-1.5 max-w-md text-xs text-slate-300">
+                Choose a previously signed-in email below to continue straight to CardCompass, or click Add to enter a new email.
+              </p>
+            </div>
+
+            {!showAddForm ? (
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+                {savedAccounts.map((acc, idx) => {
+                  const letter = (acc.fullName || acc.email || 'U').trim()[0].toUpperCase();
+                  const color = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                  return (
+                    <div
+                      key={acc.email}
+                      onClick={() => !oauthBusy && completeOAuthLogin(chooserProvider, acc.email, acc.fullName)}
+                      className="group relative flex h-44 w-40 cursor-pointer flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#2d2e30] p-4 text-center transition hover:bg-[#3c4043] hover:border-white/25"
+                    >
+                      <button
+                        type="button"
+                        title="Remove profile"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeSavedAccount(acc.email);
+                        }}
+                        className="absolute right-2 top-2 rounded-full p-1 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-white/10 hover:text-white transition"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+
+                      <div className={`flex h-16 w-16 items-center justify-center rounded-full ${color} text-2xl font-bold text-white shadow-md`}>
+                        {oauthBusy ? <Loader2 className="h-6 w-6 animate-spin" /> : letter}
+                      </div>
+
+                      <p className="mt-3 w-full truncate text-sm font-semibold text-white">{acc.fullName}</p>
+                      <p className="w-full truncate text-[11px] text-slate-400 mt-0.5">{acc.email}</p>
+                    </div>
+                  );
+                })}
+
+                {/* Add New Email Tile */}
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(true)}
+                  className="flex h-44 w-40 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-500 bg-transparent p-4 text-center transition hover:border-slate-300 hover:bg-white/5"
+                >
+                  <span className="text-sm font-semibold text-slate-200">Add</span>
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-500/40 text-white">
+                    <Plus className="h-7 w-7" />
+                  </div>
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  completeOAuthLogin(chooserProvider, newOauthEmail, newOauthName);
+                }}
+                className="mx-auto mt-6 max-w-sm space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    value={newOauthName}
+                    onChange={(e) => setNewOauthName(e.target.value)}
+                    placeholder="Mahesh Kumar"
+                    className="w-full rounded-xl border border-white/15 bg-[#2d2e30] px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-blue-400 focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    {chooserProvider === 'google' ? 'Google Email' : 'GitHub Email'}
+                  </label>
+                  <input
+                    type="email"
+                    value={newOauthEmail}
+                    onChange={(e) => setNewOauthEmail(e.target.value)}
+                    placeholder={chooserProvider === 'google' ? 'yourname@gmail.com' : 'yourname@github.com'}
+                    className="w-full rounded-xl border border-white/15 bg-[#2d2e30] px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-blue-400 focus:outline-none"
+                    required
+                  />
+                </div>
+                <div className="flex gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-white/10 transition"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={oauthBusy}
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60 transition"
+                  >
+                    {oauthBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {oauthBusy ? 'Signing in...' : 'Continue to Dashboard'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

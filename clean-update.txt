@@ -1,0 +1,926 @@
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { AuthPage } from './pages/AuthPage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading CardCompass...</div>;
+  return token ? (
+    <>{children}</>
+  ) : (
+    <Navigate
+      to="/login"
+      replace
+      state={{ notice: 'Please sign in first to access CardCompass.', from: location.pathname }}
+    />
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/signup" element={<AuthPage mode="register" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+
+            {/* All Dashboard Pages Require Sign In */}
+            <Route path="/explore" element={<ProtectedRoute><ExploreCategoriesPage /></ProtectedRoute>} />
+            <Route path="/recommendations" element={<ProtectedRoute><RecommendationsPage /></ProtectedRoute>} />
+            <Route path="/compare" element={<ProtectedRoute><CompareCardsPage /></ProtectedRoute>} />
+            <Route path="/finder" element={<ProtectedRoute><AICardFinderPage /></ProtectedRoute>} />
+            <Route path="/assistant" element={<ProtectedRoute><AIAssistantPage /></ProtectedRoute>} />
+            <Route path="/saved" element={<ProtectedRoute><SavedCardsPage /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}
+
+=====FILE: frontend/src/components/Navbar.tsx=====
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Compass, LayoutDashboard } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export const Navbar: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 via-blue-700 to-indigo-600 text-white shadow-sm">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight text-navy-900">CardCompass</span>
+        </Link>
+
+        <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+          <Link to="/explore" className="hover:text-navy-900 transition">Explore Cards</Link>
+          <Link to="/finder" className="hover:text-navy-900 transition">Card Finder</Link>
+          <Link to="/compare" className="hover:text-navy-900 transition">Compare</Link>
+          <Link to="/recommendations" className="hover:text-navy-900 transition">Recommendations</Link>
+        </nav>
+
+        <div className="flex items-center gap-2.5">
+          {user ? (
+            <button onClick={() => navigate('/explore')} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-900 transition">
+              <LayoutDashboard className="h-4 w-4 text-blue-300" /> Open Dashboard
+            </button>
+          ) : (
+            <>
+              <Link to="/login" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-slate-50 transition">Sign In</Link>
+              <Link to="/signup" className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition">Sign Up</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+=====FILE: frontend/src/pages/LandingPage.tsx=====
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Navbar } from '../components/Navbar';
+import { Compass, GitCompare, ShieldCheck, Award, Bot, ArrowRight, CreditCard } from 'lucide-react';
+
+export const LandingPage: React.FC = () => {
+  const highlights = [
+    { icon: Compass, title: 'Smart Recommendations', desc: 'Matches your fee budget, lounge needs, and monthly spend categories to shortlist top credit cards.' },
+    { icon: GitCompare, title: 'Card Comparison', desc: 'Side-by-side comparison across fees, rewards, cashback, lounge visits, forex markup, and eligibility.' },
+    { icon: Award, title: 'Personalized Results', desc: 'Transparent match scores showing why each card fits your lifestyle—without hidden bias.' },
+    { icon: Bot, title: 'AI Assistant', desc: 'Interactive credit card assistant ready inside your dashboard to guide your selection.' },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white">
+      <Navbar />
+      <section className="relative overflow-hidden bg-gradient-to-b from-slate-50 via-blue-50/40 to-white py-20 lg:py-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-4 py-1.5 text-xs font-semibold text-blue-700 shadow-sm mb-6">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            100% Focused on Credit Cards • Transparent Verified Terms
+          </div>
+          <h1 className="mx-auto max-w-4xl text-4xl font-extrabold tracking-tight text-navy-900 sm:text-5xl lg:text-6xl">
+            Find the Best Credit Card for Your Lifestyle.
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600">
+            CardCompass evaluates verified issuer benefits, annual fees, and your spending preferences to match you with the right credit card for travel, shopping, fuel, dining, and cashback.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+            <Link to="/finder" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-navy-900 via-blue-800 to-indigo-700 px-7 py-3.5 text-base font-semibold text-white shadow-lg hover:opacity-95 transition">
+              Get Started <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link to="/explore" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-base font-semibold text-navy-900 hover:bg-slate-50 transition">
+              <CreditCard className="h-4 w-4 text-blue-600" /> Explore Credit Cards
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-16 bg-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-bold text-navy-900">Why Choose CardCompass?</h2>
+            <p className="mt-2 text-slate-600">Find Your Perfect Credit Card with Clarity and Confidence.</p>
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {highlights.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="rounded-2xl border border-slate-200 bg-slate-50/50 p-6 hover:shadow-md transition">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Icon className="h-5 w-5" /></div>
+                  <h3 className="text-lg font-bold text-navy-900">{item.title}</h3>
+                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <footer className="mt-auto border-t border-slate-200 bg-navy-900 text-slate-300 py-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm">
+          <div>
+            <p className="font-bold text-white">CardCompass</p>
+            <p className="text-xs text-slate-400">Personalized Credit Card Discovery & Comparison</p>
+          </div>
+          <div className="flex gap-6 text-xs">
+            <Link to="/explore" className="hover:text-white">Categories</Link>
+            <Link to="/compare" className="hover:text-white">Compare</Link>
+            <Link to="/finder" className="hover:text-white">Card Finder</Link>
+            <Link to="/login" className="hover:text-white">Sign In</Link>
+          </div>
+          <p className="text-xs text-slate-400">Educational decision tool. Always verify final MITC on bank websites.</p>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/AuthPage.tsx=====
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Eye, EyeOff, Compass, Lock, Mail, User as UserIcon, ArrowRight, ArrowLeft, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authAPI } from '../services/api';
+
+const GoogleIcon = () => (
+  <svg className="h-4 w-4" viewBox="0 0 24 24">
+    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
+
+export const AuthPage: React.FC<{ mode: 'login' | 'register' }> = ({ mode }) => {
+  const { login, register, oauthLogin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectState = location.state as { notice?: string; from?: string } | null;
+
+  const [tab, setTab] = useState<'signin' | 'signup'>(mode === 'register' ? 'signup' : 'signin');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [error, setError] = useState('');
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const [notice, setNotice] = useState(redirectState?.notice || '');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [oauthModal, setOauthModal] = useState<'google' | 'github' | null>(null);
+  const [oauthEmail, setOauthEmail] = useState('');
+  const [oauthName, setOauthName] = useState('');
+
+  useEffect(() => {
+    setTab(mode === 'register' ? 'signup' : 'signin');
+    setError('');
+    setNotice(redirectState?.notice || '');
+    setForgotMode(false);
+    setAlreadyExists(false);
+  }, [mode, location.state]);
+
+  const switchTab = (nextTab: 'signin' | 'signup') => {
+    setTab(nextTab);
+    setForgotMode(false);
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+  };
+
+  const handleBack = () => {
+    if (window.history.length > 1) navigate(-1);
+    else navigate('/');
+  };
+
+  const destination = redirectState?.from || '/explore';
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+    if (!email.match(/^\S+@\S+\.\S+$/)) { setError('Please enter a valid email address.'); return; }
+
+    if (forgotMode) {
+      setSubmitting(true);
+      try {
+        const { data } = await authAPI.forgotPassword(email);
+        setNotice(data.message);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Unable to process request.');
+      } finally { setSubmitting(false); }
+      return;
+    }
+
+    if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    if (tab === 'signup' && fullName.trim().length < 2) { setError('Please enter your full name.'); return; }
+
+    setSubmitting(true);
+    try {
+      if (tab === 'signin') await login(email, password);
+      else await register(fullName, email, password);
+      navigate(destination, { replace: true });
+    } catch (err: any) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Authentication failed. Check your credentials.';
+      setError(msg);
+      if (tab === 'signup' && (status === 409 || msg.toLowerCase().includes('already exists'))) setAlreadyExists(true);
+    } finally { setSubmitting(false); }
+  };
+
+  const handleOAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!oauthModal) return;
+    setError('');
+    setSubmitting(true);
+    try {
+      await oauthLogin(oauthModal, oauthEmail, oauthName);
+      setOauthModal(null);
+      navigate(destination, { replace: true });
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Sign-in failed.');
+    } finally { setSubmitting(false); }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-4 flex items-center justify-between">
+          <button type="button" onClick={handleBack} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition">
+            <ArrowLeft className="h-3.5 w-3.5" /> Back
+          </button>
+          <Link to="/" className="text-xs font-semibold text-slate-500 hover:text-navy-900">Home</Link>
+        </div>
+
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-extrabold text-navy-900">CardCompass</span>
+        </Link>
+
+        {!forgotMode && (
+          <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 mb-6">
+            <button type="button" onClick={() => switchTab('signin')} className={`rounded-xl py-2 text-sm font-semibold transition ${tab === 'signin' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'}`}>
+              Sign In
+            </button>
+            <button type="button" onClick={() => switchTab('signup')} className={`rounded-xl py-2 text-sm font-semibold transition ${tab === 'signup' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'}`}>
+              Sign Up
+            </button>
+          </div>
+        )}
+
+        <h1 className="text-xl font-bold text-center text-navy-900">
+          {forgotMode ? 'Reset Password' : tab === 'signin' ? 'Welcome Back' : 'Create Your Account'}
+        </h1>
+        <p className="mt-1 text-center text-xs text-slate-500">
+          {forgotMode ? 'Enter your email to receive reset instructions.' : tab === 'signin' ? 'Sign in to explore, compare, and find credit cards.' : 'Sign up in seconds for personalized credit card picks.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 space-y-2">
+            <p>{error}</p>
+            {alreadyExists && (
+              <button type="button" onClick={() => switchTab('signin')} className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-900 transition">
+                Switch to Sign In <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {notice && <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-medium text-blue-800">{notice}</div>}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {!forgotMode && tab === 'signup' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <div className="relative">
+                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Mahesh Kumar" className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+            </div>
+          </div>
+
+          {!forgotMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimum 6 characters" className="w-full rounded-xl border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-blue-500 focus:outline-none" required />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!forgotMode && tab === 'signin' && (
+            <div className="text-right">
+              <button type="button" onClick={() => setForgotMode(true)} className="text-xs font-semibold text-blue-600 hover:underline">Forgot password?</button>
+            </div>
+          )}
+
+          <button type="submit" disabled={submitting} className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition">
+            {submitting ? 'Please wait...' : forgotMode ? 'Send Reset Instructions' : tab === 'signin' ? 'Sign In' : 'Sign Up'}
+          </button>
+        </form>
+
+        {!forgotMode && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
+              <div className="h-px flex-1 bg-slate-200" />
+              <span>OR CONTINUE WITH</span>
+              <div className="h-px flex-1 bg-slate-200" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => { setOauthModal('google'); setOauthEmail('mahesh.demo@gmail.com'); setOauthName('Mahesh Kumar'); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                <GoogleIcon /> Google
+              </button>
+              <button type="button" onClick={() => { setOauthModal('github'); setOauthEmail('mahesh.dev@github.com'); setOauthName('Mahesh Dev'); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+                <GitHubIcon /> GitHub
+              </button>
+            </div>
+          </>
+        )}
+
+        {forgotMode && (
+          <div className="mt-5 text-center text-xs">
+            <button onClick={() => setForgotMode(false)} className="font-semibold text-blue-600 hover:underline">Back to Sign In</button>
+          </div>
+        )}
+      </div>
+
+      {oauthModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-navy-900 capitalize">
+                {oauthModal === 'google' ? <GoogleIcon /> : <GitHubIcon />} Continue with {oauthModal}
+              </div>
+              <button onClick={() => setOauthModal(null)} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="mt-3 text-xs text-slate-500">Confirm your {oauthModal} account details below to sign in to CardCompass.</p>
+            <form onSubmit={handleOAuthSubmit} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <input type="text" value={oauthName} onChange={(e) => setOauthName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">{oauthModal === 'google' ? 'Google Email' : 'GitHub Email'}</label>
+                <input type="email" value={oauthEmail} onChange={(e) => setOauthEmail(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" required />
+              </div>
+              <button type="submit" disabled={submitting} className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 transition">
+                {submitting ? 'Connecting...' : `Continue as ${oauthName || 'User'}`}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/AIAssistantPage.tsx=====
+import React, { useState, useEffect, useRef } from 'react';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { aiAPI } from '../services/api';
+import { ChatMessage, Conversation, CreditCard } from '../types';
+import { Send, Bot, User, Trash2, Loader2, Plus } from 'lucide-react';
+import { RecommendationCard } from '../components/RecommendationCard';
+import { CardDetailModal } from '../components/CardDetailModal';
+
+const STARTER_PROMPTS = [
+  'I travel frequently. I need a credit card with airport lounge access, flight offers, hotel discounts and low annual fees.',
+  'Best lifetime-free credit card for online shopping and Amazon/Flipkart cashback.',
+  'I spend heavily on dining, food delivery, and groceries every month.',
+];
+
+export const AIAssistantPage: React.FC = () => {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConvId, setActiveConvId] = useState<string | undefined>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { loadHistory(); }, []);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, loading]);
+
+  const loadHistory = async () => {
+    try {
+      const { data } = await aiAPI.getHistory();
+      setConversations(data.conversations || []);
+      if (data.conversations?.length > 0 && !activeConvId) {
+        setActiveConvId(data.conversations[0]._id);
+        setMessages(data.conversations[0].messages);
+      }
+    } catch {}
+  };
+
+  const sendMessage = async (textToSend?: string) => {
+    const text = (textToSend ?? input).trim();
+    if (!text || loading) return;
+    setError('');
+    if (!textToSend) setInput('');
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
+    setLoading(true);
+    try {
+      const { data } = await aiAPI.chat(text, activeConvId);
+      setActiveConvId(data.conversation._id);
+      setMessages(data.conversation.messages);
+      loadHistory();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to get response.');
+      setMessages((prev) => prev.slice(0, -1));
+    } finally { setLoading(false); }
+  };
+
+  const handleClear = async () => {
+    if (activeConvId) await aiAPI.clearHistory(activeConvId);
+    setActiveConvId(undefined);
+    setMessages([]);
+    loadHistory();
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="flex flex-col h-[calc(100vh-11rem)] gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-navy-900">AI Assistant</h1>
+            <p className="text-xs text-slate-500">Ask anything about credit cards, fees, rewards, lounge access, or eligibility.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => { setActiveConvId(undefined); setMessages([]); setError(''); }} className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-slate-50">
+              <Plus className="h-3.5 w-3.5" /> New Chat
+            </button>
+            <button onClick={handleClear} className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+              <Trash2 className="h-3.5 w-3.5" /> Clear
+            </button>
+          </div>
+        </div>
+
+        <div className="grid flex-1 min-h-0 gap-4 lg:grid-cols-12">
+          <div className="hidden lg:flex lg:col-span-3 flex-col rounded-2xl border border-slate-200 bg-white p-3 overflow-y-auto">
+            <p className="px-2 py-1 text-xs font-bold uppercase tracking-wider text-slate-400">Chat History</p>
+            <div className="mt-2 space-y-1">
+              {conversations.length === 0 && <p className="px-2 text-xs text-slate-400">No saved conversations yet.</p>}
+              {conversations.map((conv) => (
+                <button key={conv._id} onClick={() => { setActiveConvId(conv._id); setMessages(conv.messages); }} className={`w-full truncate rounded-xl px-3 py-2 text-left text-xs font-medium transition ${activeConvId === conv._id ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'}`}>
+                  {conv.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-9 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm min-h-0">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+              {messages.length === 0 && (
+                <div className="mx-auto max-w-xl py-8 text-center space-y-5">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600"><Bot className="h-7 w-7" /></div>
+                  <div>
+                    <h2 className="text-lg font-bold text-navy-900">How can I help you find your next credit card?</h2>
+                    <p className="text-sm text-slate-500 mt-1">Tell me your spending habits, travel frequency, and preferred annual fee range.</p>
+                  </div>
+                  <div className="space-y-2 text-left">
+                    {STARTER_PROMPTS.map((p) => (
+                      <button key={p} onClick={() => sendMessage(p)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-navy-900 hover:border-blue-300 hover:bg-blue-50/50 transition">
+                        “{p}”
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {messages.map((msg, idx) => (
+                <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'assistant' && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-white"><Bot className="h-4 w-4" /></div>}
+                  <div className={`max-w-3xl space-y-3 ${msg.role === 'user' ? 'items-end flex flex-col' : ''}`}>
+                    <div className={`rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${msg.role === 'user' ? 'bg-gradient-to-r from-navy-900 to-blue-800 text-white' : 'bg-slate-100 text-slate-800'}`}>
+                      {msg.content}
+                    </div>
+                    {msg.followUpOptions && msg.followUpOptions.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {msg.followUpOptions.map((opt) => (
+                          <button key={opt} onClick={() => sendMessage(opt)} className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition">{opt}</button>
+                        ))}
+                      </div>
+                    )}
+                    {msg.recommendations && msg.recommendations.length > 0 && (
+                      <div className="space-y-3 pt-2">
+                        {msg.recommendations.map((card, i) => <RecommendationCard key={card._id} card={card} rank={i + 1} onViewDetails={setSelectedCard} />)}
+                      </div>
+                    )}
+                  </div>
+                  {msg.role === 'user' && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><User className="h-4 w-4" /></div>}
+                </div>
+              ))}
+
+              {loading && (
+                <div className="flex items-center gap-3 text-sm text-slate-500">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-navy-900 text-white"><Loader2 className="h-4 w-4 animate-spin" /></div>
+                  <span>AI Assistant is checking matching credit cards...</span>
+                </div>
+              )}
+              {error && <div className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+              <div ref={bottomRef} />
+            </div>
+
+            <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="border-t border-slate-200 p-3 sm:p-4 flex gap-2">
+              <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Describe your credit card needs (e.g., frequent flyer, lounge access, under ₹1,000 fee)..." className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none" />
+              <button type="submit" disabled={loading || !input.trim()} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-50 transition">
+                <Send className="h-4 w-4" /><span className="hidden sm:inline">Send</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      <CardDetailModal card={selectedCard} onClose={() => setSelectedCard(null)} />
+    </DashboardLayout>
+  );
+};
+
+=====FILE: frontend/src/pages/AICardFinderPage.tsx=====
+import React, { useState } from 'react';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { useApp } from '../context/AppContext';
+import { aiAPI } from '../services/api';
+import { CreditCard, ResearchMetadata } from '../types';
+import { RecommendationCard } from '../components/RecommendationCard';
+import { CardDetailModal } from '../components/CardDetailModal';
+import { Compass, Search, Loader2, CheckCircle2 } from 'lucide-react';
+
+const EXAMPLE_QUERIES = [
+  'Best credit card for frequent travellers',
+  'Best lifetime-free credit card',
+  'Best credit card for online shopping',
+  'Best cashback credit card',
+  'Best credit card for airport lounge access',
+  'Best credit card for fuel expenses',
+  'Best credit card with low annual fees',
+];
+
+export const AICardFinderPage: React.FC = () => {
+  const { setLatestRecommendations } = useApp();
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const [followUpOptions, setFollowUpOptions] = useState<string[]>([]);
+  const [extractedPrefs, setExtractedPrefs] = useState<Record<string, unknown>>({});
+  const [recommendations, setRecommendations] = useState<CreditCard[]>([]);
+  const [metadata, setMetadata] = useState<ResearchMetadata | null>(null);
+  const [error, setError] = useState('');
+  const [detailCard, setDetailCard] = useState<CreditCard | null>(null);
+
+  const runFinder = async (customQuery?: string, followUpFee?: string) => {
+    const q = (customQuery ?? query).trim();
+    if (!q) return;
+    setLoading(true); setError('');
+    try {
+      const mergedQuery = followUpFee ? `${q} (Preferred annual fee: ${followUpFee})` : q;
+      const { data } = await aiAPI.finder(mergedQuery, extractedPrefs);
+      setReplyText(data.replyText);
+      setFollowUpOptions(data.followUpOptions || []);
+      setExtractedPrefs(data.extractedPreferences || {});
+      setRecommendations(data.recommendations || []);
+      setMetadata(data.researchMetadata || null);
+      if (data.recommendations?.length) setLatestRecommendations(data.recommendations);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Unable to run card finder.');
+    } finally { setLoading(false); }
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="rounded-3xl bg-gradient-to-br from-navy-900 via-blue-900 to-indigo-900 p-6 sm:p-8 text-white shadow-md">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-blue-200 mb-3">
+            <Compass className="h-3.5 w-3.5" /> CardCompass Card Finder
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold">Describe Your Ideal Credit Card</h1>
+          <p className="mt-1 text-sm text-blue-100 max-w-2xl">
+            Tell CardCompass what matters most—travel, lounge access, online cashback, fuel, dining, or lifetime free—and we will rank your top matching cards.
+          </p>
+
+          <form onSubmit={(e) => { e.preventDefault(); runFinder(); }} className="mt-5 flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+              <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="e.g., Best credit card for frequent travellers with lounge access under ₹3,000..." className="w-full rounded-xl bg-white pl-10 pr-4 py-3 text-sm text-navy-900 focus:outline-none" />
+            </div>
+            <button type="submit" disabled={loading || !query.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-500 hover:bg-blue-400 px-6 py-3 text-sm font-bold text-white transition disabled:opacity-50">
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Find My Card
+            </button>
+          </form>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {EXAMPLE_QUERIES.map((ex) => (
+              <button key={ex} onClick={() => { setQuery(ex); runFinder(ex); }} className="rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-xs font-medium text-blue-100 transition">{ex}</button>
+            ))}
+          </div>
+        </div>
+
+        {error && <div className="rounded-xl bg-rose-50 p-4 text-sm font-medium text-rose-700">{error}</div>}
+
+        {metadata && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-800">
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <CheckCircle2 className="h-4 w-4" /> Verified Credit Card Matches Ready
+            </span>
+            <span>Information Checked: {metadata.checkedDate}</span>
+          </div>
+        )}
+
+        {replyText && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+            <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed">{replyText}</p>
+            {followUpOptions.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {followUpOptions.map((opt) => (
+                  <button key={opt} onClick={() => runFinder(query, opt)} className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">{opt}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {recommendations.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-bold text-navy-900">Top Matching Credit Cards</h2>
+            {recommendations.map((card, i) => <RecommendationCard key={card._id} card={card} rank={i + 1} onViewDetails={setDetailCard} />)}
+          </div>
+        )}
+      </div>
+      <CardDetailModal card={detailCard} onClose={() => setDetailCard(null)} />
+    </DashboardLayout>
+  );
+};
+
+=====FILE: backend/services/openaiAgentService.js=====
+const OpenAI = require('openai');
+const CreditCard = require('../models/CreditCard');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const getTodayDate = () => new Date().toISOString().split('T')[0];
+
+const SYSTEM_INSTRUCTIONS = `
+You are the CardCompass AI Assistant, specialized strictly in Indian credit cards.
+STRICT RULES:
+1. Recommend ONLY CREDIT CARDS. Never recommend laptops, phones, insurance, hotels, or software.
+2. NEVER ask for card numbers, CVV, PIN, OTP, or banking passwords.
+3. NEVER invent fees, rewards, or eligibility. State "Not verified" if unconfirmed.
+4. Do NOT repeatedly ask for preferences already provided.
+5. Never mention OpenAI, model names, or technical API details to the user.
+
+WORKFLOW:
+- If critical preferences (like annual fee range) are missing, ask ONE concise follow-up question with options (Lifetime Free, Below ₹1,000, ₹1,000–₹3,000, Above ₹3,000).
+- When ready, call search_verified_cards_db AND web_search to verify current official bank terms, then call calculate_card_match_scores.
+- Present best match first with official links and verification date (${getTodayDate()}). Clarify match score is preference fit, not approval odds.
+
+At the very end include:
+\`\`\`json_payload
+{
+  "followUpOptions": ["Option 1", "Option 2"],
+  "extractedPreferences": { "annualFeePreference": "...", "categories": ["..."], "needsLoungeAccess": true },
+  "recommendedSlugs": ["slug-1", "slug-2"],
+  "sources": ["https://..."]
+}
+\`\`\`
+`;
+
+const agentTools = [
+  { type: 'web_search' },
+  {
+    type: 'function',
+    name: 'search_verified_cards_db',
+    description: 'Search CardCompass verified MongoDB credit card catalog.',
+    parameters: {
+      type: 'object',
+      properties: {
+        categoryKeyword: { type: 'string' },
+        maxAnnualFee: { type: 'number' },
+        needsLoungeAccess: { type: 'boolean' },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: 'function',
+    name: 'calculate_card_match_scores',
+    description: 'Score and rank credit card slugs transparently against extracted preferences.',
+    parameters: {
+      type: 'object',
+      properties: {
+        cardSlugs: { type: 'array', items: { type: 'string' } },
+        annualFeePreference: { type: 'string' },
+        categories: { type: 'array', items: { type: 'string' } },
+        needsLoungeAccess: { type: 'boolean' },
+        rawQuery: { type: 'string' },
+      },
+      required: ['cardSlugs'],
+      additionalProperties: false,
+    },
+  },
+];
+
+async function executeFunctionCall(name, args) {
+  if (name === 'search_verified_cards_db') {
+    const query = {};
+    if (typeof args.maxAnnualFee === 'number') query.annualFeeNumeric = { $lte: args.maxAnnualFee };
+    if (args.needsLoungeAccess === true) query.hasLoungeAccess = true;
+    let cards = await CreditCard.find(query).lean();
+    if (args.categoryKeyword) {
+      const kw = args.categoryKeyword.toLowerCase();
+      const filtered = cards.filter((c) => c.categories.some((cat) => cat.toLowerCase().includes(kw)));
+      if (filtered.length > 0) cards = filtered;
+    }
+    return cards;
+  }
+  if (name === 'calculate_card_match_scores') {
+    const cards = await CreditCard.find({ slug: { $in: args.cardSlugs || [] } }).lean();
+    return cards.map((card) => ({ slug: card.slug, cardName: card.cardName, ...scoreCardForPreferences(card, args) })).sort((a, b) => b.matchScore - a.matchScore);
+  }
+  return { error: 'Unknown tool' };
+}
+
+function inferPreferencesFromText(text = '', existing = {}) {
+  const lower = text.toLowerCase();
+  const prefs = { ...existing };
+  const cats = new Set(prefs.categories || []);
+  if (lower.includes('travel') || lower.includes('flight') || lower.includes('hotel') || lower.includes('lounge')) cats.add('Travel');
+  if (lower.includes('cashback')) cats.add('Cashback');
+  if (lower.includes('shop') || lower.includes('online') || lower.includes('amazon') || lower.includes('flipkart')) cats.add('Shopping');
+  if (lower.includes('fuel') || lower.includes('petrol') || lower.includes('diesel')) cats.add('Fuel');
+  if (lower.includes('dining') || lower.includes('food') || lower.includes('restaurant') || lower.includes('grocery')) cats.add('Dining');
+  if (lower.includes('reward')) cats.add('Rewards');
+  if (lower.includes('lifestyle')) cats.add('Lifestyle');
+
+  if (lower.includes('lifetime free') || lower.includes('no annual fee') || lower.includes('zero fee') || lower.includes('free card')) {
+    prefs.annualFeePreference = 'Lifetime Free';
+    cats.add('Lifetime Free');
+  } else if (lower.includes('below ₹1,000') || lower.includes('below 1000') || lower.includes('low annual fee')) {
+    prefs.annualFeePreference = 'Below ₹1,000';
+  } else if (lower.includes('1,000–₹3,000') || lower.includes('1000 to 3000') || lower.includes('1000-3000')) {
+    prefs.annualFeePreference = '₹1,000–₹3,000';
+  } else if (lower.includes('above ₹3,000') || lower.includes('above 3000') || lower.includes('premium')) {
+    prefs.annualFeePreference = 'Above ₹3,000';
+  }
+  if (lower.includes('lounge')) prefs.needsLoungeAccess = true;
+
+  prefs.categories = Array.from(cats);
+  prefs.rawQuery = `${existing.rawQuery || ''} ${text}`.trim();
+  return prefs;
+}
+
+async function runDemoFallbackAgent(userMessage, existingPreferences = {}) {
+  const mergedPrefs = inferPreferencesFromText(userMessage, existingPreferences);
+  const needsFeeClarification = !mergedPrefs.annualFeePreference && !userMessage.toLowerCase().includes('any fee') && !userMessage.toLowerCase().includes('best');
+
+  if (needsFeeClarification) {
+    return {
+      replyText: `I understand you're looking for a credit card${mergedPrefs.categories.length ? ` focused on **${mergedPrefs.categories.join(', ')}**` : ''}. What is your preferred annual fee range?`,
+      followUpOptions: ['Lifetime Free', 'Below ₹1,000', '₹1,000–₹3,000', 'Above ₹3,000'],
+      recommendations: [],
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: [], extractedPreferences: mergedPrefs },
+    };
+  }
+
+  const allCards = await CreditCard.find().lean();
+  const scoredCards = allCards.map((card) => ({ ...card, ...scoreCardForPreferences(card, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore).slice(0, 4);
+  const top = scoredCards[0];
+  return {
+    replyText: `Based on your preferences (${mergedPrefs.annualFeePreference || 'Any fee'}, ${mergedPrefs.categories.join(', ') || 'General'}), your top match is **${top.cardName}** (${top.matchScore}% preference match).\n\nPlease review the card details and verify the latest terms on the official bank links below.`,
+    followUpOptions: ['Compare top 2 cards', 'Show Lifetime Free alternatives', 'Reset preferences'],
+    recommendations: scoredCards,
+    extractedPreferences: mergedPrefs,
+    researchMetadata: { mode: 'demo_sample_data', checkedDate: getTodayDate(), sources: scoredCards.map((c) => c.officialUrl), extractedPreferences: mergedPrefs },
+  };
+}
+
+async function runCreditCardAgent({ message, history = [], existingPreferences = {} }) {
+  if (!process.env.OPENAI_API_KEY) return runDemoFallbackAgent(message, existingPreferences);
+
+  try {
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const model = process.env.OPENAI_MODEL || 'gpt-4o';
+    const conversationInput = [
+      { role: 'developer', content: `Known preferences: ${JSON.stringify(existingPreferences)}. Date: ${getTodayDate()}.` },
+      ...history.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+      { role: 'user', content: message },
+    ];
+
+    let response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: conversationInput, tools: agentTools });
+    let iterations = 0;
+    let runningInput = [...conversationInput];
+
+    while (iterations < 4) {
+      const functionCalls = (response.output || []).filter((item) => item.type === 'function_call');
+      if (functionCalls.length === 0) break;
+      runningInput = [...runningInput, ...response.output];
+      for (const call of functionCalls) {
+        let parsedArgs = {};
+        try { parsedArgs = JSON.parse(call.arguments || '{}'); } catch {}
+        const toolResult = await executeFunctionCall(call.name, parsedArgs);
+        runningInput.push({ type: 'function_call_output', call_id: call.call_id, output: JSON.stringify(toolResult) });
+      }
+      response = await client.responses.create({ model, instructions: SYSTEM_INSTRUCTIONS, input: runningInput, tools: agentTools });
+      iterations++;
+    }
+
+    const rawOutput = response.output_text || 'Unable to generate response.';
+    let parsedPayload = { followUpOptions: [], extractedPreferences: inferPreferencesFromText(message, existingPreferences), recommendedSlugs: [], sources: [] };
+    let cleanReplyText = rawOutput;
+
+    const jsonMatch = rawOutput.match(/```json_payload\s*([\s\S]*?)```/);
+    if (jsonMatch && jsonMatch[1]) {
+      try {
+        parsedPayload = { ...parsedPayload, ...JSON.parse(jsonMatch[1].trim()) };
+        cleanReplyText = rawOutput.replace(/```json_payload[\s\S]*?```/, '').trim();
+      } catch {}
+    }
+
+    const mergedPrefs = { ...existingPreferences, ...(parsedPayload.extractedPreferences || {}), rawQuery: `${existingPreferences.rawQuery || ''} ${message}`.trim() };
+    let recommendations = [];
+    if (Array.isArray(parsedPayload.recommendedSlugs) && parsedPayload.recommendedSlugs.length > 0) {
+      const matchedCards = await CreditCard.find({ slug: { $in: parsedPayload.recommendedSlugs } }).lean();
+      recommendations = matchedCards.map((c) => ({ ...c, ...scoreCardForPreferences(c, mergedPrefs) })).sort((a, b) => b.matchScore - a.matchScore);
+    }
+
+    return {
+      replyText: cleanReplyText,
+      followUpOptions: parsedPayload.followUpOptions || [],
+      recommendations,
+      extractedPreferences: mergedPrefs,
+      researchMetadata: { mode: 'live_ai_web_search', checkedDate: getTodayDate(), sources: parsedPayload.sources || recommendations.map((r) => r.officialUrl), extractedPreferences: mergedPrefs },
+    };
+  } catch (error) {
+    console.error('Agent Error:', error.message);
+    return runDemoFallbackAgent(message, existingPreferences);
+  }
+}
+
+module.exports = { runCreditCardAgent, inferPreferencesFromText };

@@ -1,0 +1,430 @@
+=====FILE: frontend/src/context/AuthContext.tsx=====
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, CreditCard } from '../types';
+import { authAPI, userAPI } from '../services/api';
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+  toggleSaveCard: (card: CreditCard) => Promise<void>;
+  isCardSaved: (cardId: string) => boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('cardcompass_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = async () => {
+    if (!localStorage.getItem('cardcompass_token')) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const { data } = await userAPI.getProfile();
+      setUser(data.user);
+    } catch {
+      localStorage.removeItem('cardcompass_token');
+      setToken(null);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const { data } = await authAPI.login({ email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  const register = async (fullName: string, email: string, password: string) => {
+    const { data } = await authAPI.register({ fullName, email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('cardcompass_token');
+    setToken(null);
+    setUser(null);
+  };
+
+  const toggleSaveCard = async (card: CreditCard) => {
+    if (!token) throw new Error('Please sign in to save credit cards.');
+    const { data } = await userAPI.toggleSaveCard(card._id);
+    setUser((prev) => (prev ? { ...prev, savedCards: data.savedCards } : prev));
+  };
+
+  const isCardSaved = (cardId: string) => Boolean(user?.savedCards?.some((c) => c._id === cardId));
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, refreshProfile, toggleSaveCard, isCardSaved }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+};
+
+=====FILE: frontend/src/pages/AuthPage.tsx=====
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Compass, Lock, Mail, User as UserIcon, ArrowRight } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { authAPI } from '../services/api';
+
+export const AuthPage: React.FC<{ mode: 'login' | 'register' }> = ({ mode }) => {
+  const { login, register } = useAuth();
+  const navigate = useNavigate();
+
+  const [tab, setTab] = useState<'signin' | 'signup'>(mode === 'register' ? 'signup' : 'signin');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [error, setError] = useState('');
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setTab(mode === 'register' ? 'signup' : 'signin');
+    setError('');
+    setNotice('');
+    setForgotMode(false);
+    setAlreadyExists(false);
+  }, [mode]);
+
+  const switchTab = (nextTab: 'signin' | 'signup') => {
+    setTab(nextTab);
+    setForgotMode(false);
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    setAlreadyExists(false);
+
+    if (!email.match(/^\S+@\S+\.\S+$/)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (forgotMode) {
+      setSubmitting(true);
+      try {
+        const { data } = await authAPI.forgotPassword(email);
+        setNotice(data.message);
+      } catch (err: any) {
+        setError(err.response?.data?.message || 'Unable to process request.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (tab === 'signup' && fullName.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (tab === 'signin') {
+        await login(email, password);
+      } else {
+        await register(fullName, email, password);
+      }
+      navigate('/assistant');
+    } catch (err: any) {
+      const status = err.response?.status;
+      const msg = err.response?.data?.message || 'Authentication failed. Check your credentials.';
+      setError(msg);
+      if (tab === 'signup' && (status === 409 || msg.toLowerCase().includes('already exists'))) {
+        setAlreadyExists(true);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-indigo-700 text-white">
+            <Compass className="h-5 w-5" />
+          </div>
+          <span className="text-xl font-extrabold text-navy-900">CardCompass</span>
+        </Link>
+
+        {/* Clean Sign In / Sign Up Switcher */}
+        {!forgotMode && (
+          <div className="grid grid-cols-2 rounded-2xl bg-slate-100 p-1 mb-6">
+            <button
+              type="button"
+              onClick={() => switchTab('signin')}
+              className={`rounded-xl py-2 text-sm font-semibold transition ${
+                tab === 'signin' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchTab('signup')}
+              className={`rounded-xl py-2 text-sm font-semibold transition ${
+                tab === 'signup' ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-900'
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+        )}
+
+        <h1 className="text-xl font-bold text-center text-navy-900">
+          {forgotMode ? 'Reset Password' : tab === 'signin' ? 'Welcome Back' : 'Create Your Account'}
+        </h1>
+        <p className="mt-1 text-center text-xs text-slate-500">
+          {forgotMode
+            ? 'Enter your email to receive reset instructions.'
+            : tab === 'signin'
+            ? 'Sign in to access your AI credit card assistant.'
+            : 'Sign up in seconds for personalized credit card picks.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700 space-y-2">
+            <p>{error}</p>
+            {alreadyExists && (
+              <button
+                type="button"
+                onClick={() => switchTab('signin')}
+                className="inline-flex items-center gap-1 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-900 transition"
+              >
+                Switch to Sign In <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {!forgotMode && tab === 'signup' && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+              <div className="relative">
+                <UserIcon className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Mahesh Kumar"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+                  required
+                />
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+                required
+              />
+            </div>
+          </div>
+
+          {!forgotMode && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-xl border border-slate-300 pl-9 pr-10 py-2.5 text-sm focus:border-indigo-500 focus:outline-none"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {!forgotMode && tab === 'signin' && (
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={() => setForgotMode(true)}
+                className="text-xs font-semibold text-indigo-600 hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-indigo-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-60 transition"
+          >
+            {submitting ? 'Please wait...' : forgotMode ? 'Send Reset Instructions' : tab === 'signin' ? 'Sign In' : 'Sign Up'}
+          </button>
+        </form>
+
+        {forgotMode && (
+          <div className="mt-5 text-center text-xs">
+            <button onClick={() => setForgotMode(false)} className="font-semibold text-indigo-600 hover:underline">
+              Back to Sign In
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/components/Navbar.tsx=====
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Compass, Sparkles } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export const Navbar: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 via-indigo-700 to-purple-600 text-white shadow-sm">
+            <Compass className="h-5 w-5" />
+          </div>
+          <div>
+            <span className="text-lg font-extrabold tracking-tight text-navy-900">CardCompass</span>
+            <span className="ml-1.5 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-bold text-indigo-700">AI</span>
+          </div>
+        </Link>
+
+        <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+          <Link to="/explore" className="hover:text-navy-900 transition">Explore Cards</Link>
+          <Link to="/finder" className="hover:text-navy-900 transition">AI Card Finder</Link>
+          <Link to="/compare" className="hover:text-navy-900 transition">Compare</Link>
+          <Link to="/recommendations" className="hover:text-navy-900 transition">Recommendations</Link>
+        </nav>
+
+        <div className="flex items-center gap-2.5">
+          {user ? (
+            <button onClick={() => navigate('/assistant')} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-900 transition">
+              <Sparkles className="h-4 w-4 text-purple-300" /> Open Dashboard
+            </button>
+          ) : (
+            <>
+              <Link to="/login" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-slate-50 transition">
+                Sign In
+              </Link>
+              <Link to="/signup" className="rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition">
+                Sign Up
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { AuthPage } from './pages/AuthPage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token, loading } = useAuth();
+  if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading CardCompass...</div>;
+  return token ? <>{children}</> : <Navigate to="/login" replace />;
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/signup" element={<AuthPage mode="register" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/explore" element={<ExploreCategoriesPage />} />
+            <Route path="/recommendations" element={<RecommendationsPage />} />
+            <Route path="/compare" element={<CompareCardsPage />} />
+            <Route path="/finder" element={<AICardFinderPage />} />
+            <Route path="/assistant" element={<ProtectedRoute><AIAssistantPage /></ProtectedRoute>} />
+            <Route path="/saved" element={<SavedCardsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}

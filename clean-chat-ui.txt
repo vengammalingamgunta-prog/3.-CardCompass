@@ -1,0 +1,243 @@
+=====FILE: frontend/src/pages/AIAssistantPage.tsx=====
+import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { aiAPI } from '../services/api';
+import { ChatMessage, Conversation, CreditCard } from '../types';
+import { Send, Bot, User, Trash2, Loader2, Plus } from 'lucide-react';
+import { RecommendationCard } from '../components/RecommendationCard';
+import { CardDetailModal } from '../components/CardDetailModal';
+
+const STARTER_PROMPTS = [
+  'I travel frequently. I need a credit card with airport lounge access, flight offers, hotel discounts and low annual fees.',
+  'Best lifetime-free credit card for online shopping and Amazon/Flipkart cashback.',
+  'I spend heavily on dining, food delivery, and groceries every month.',
+];
+
+const renderFormattedText = (text: string) => {
+  return text.split('\n').map((line, lineIdx) => {
+    const parts = line.split(/(\*\*.*?\*\*)/g);
+    return (
+      <p key={lineIdx} className={line.trim() === '' ? 'h-2' : 'leading-relaxed'}>
+        {parts.map((part, i) =>
+          part.startsWith('**') && part.endsWith('**') ? (
+            <strong key={i} className="font-semibold">
+              {part.slice(2, -2)}
+            </strong>
+          ) : (
+            <React.Fragment key={i}>{part}</React.Fragment>
+          )
+        )}
+      </p>
+    );
+  });
+};
+
+export const AIAssistantPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeConvId, setActiveConvId] = useState<string | undefined>();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    loadConversation();
+  }, [searchParams]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
+  const loadConversation = async () => {
+    try {
+      const { data } = await aiAPI.getHistory();
+      const convs: Conversation[] = data.conversations || [];
+      const requestedId = searchParams.get('conv');
+      if (requestedId) {
+        const found = convs.find((c) => c._id === requestedId);
+        if (found) {
+          setActiveConvId(found._id);
+          setMessages(found.messages);
+          return;
+        }
+      }
+      if (convs.length > 0 && !activeConvId) {
+        setActiveConvId(convs[0]._id);
+        setMessages(convs[0].messages);
+      }
+    } catch {}
+  };
+
+  const sendMessage = async (textToSend?: string) => {
+    const text = (textToSend ?? input).trim();
+    if (!text || loading) return;
+    setError('');
+    if (!textToSend) setInput('');
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
+    setLoading(true);
+    try {
+      const { data } = await aiAPI.chat(text, activeConvId);
+      setActiveConvId(data.conversation._id);
+      setMessages(data.conversation.messages);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to get response.');
+      setMessages((prev) => prev.slice(0, -1));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNewChat = () => {
+    setActiveConvId(undefined);
+    setMessages([]);
+    setError('');
+    setSearchParams({});
+  };
+
+  const handleClear = async () => {
+    if (activeConvId) await aiAPI.clearHistory(activeConvId);
+    handleNewChat();
+  };
+
+  return (
+    <DashboardLayout>
+      <div className="mx-auto max-w-5xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold text-navy-900">AI Assistant</h1>
+            <p className="text-xs text-slate-500">Ask anything about credit cards, fees, rewards, lounge access, or eligibility.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleNewChat}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-50 shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" /> New Chat
+            </button>
+            <button
+              onClick={handleClear}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 shadow-sm"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Clear
+            </button>
+          </div>
+        </div>
+
+        {/* Full-Width Clean Chat Window */}
+        <div className="flex flex-col rounded-3xl border border-slate-200 bg-white shadow-sm min-h-[580px]">
+          <div className="flex-1 p-5 sm:p-6 space-y-5 overflow-y-auto max-h-[620px]">
+            {messages.length === 0 && (
+              <div className="mx-auto max-w-2xl py-8 text-center space-y-6">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md">
+                  <Bot className="h-8 w-8" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-extrabold text-navy-900">How can I help you find your next credit card?</h2>
+                  <p className="text-sm text-slate-500 mt-1.5">
+                    Tell me your spending habits, travel frequency, and preferred annual fee range.
+                  </p>
+                </div>
+                <div className="grid gap-2.5 text-left">
+                  {STARTER_PROMPTS.map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => sendMessage(p)}
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs sm:text-sm font-medium text-navy-900 hover:border-blue-300 hover:bg-blue-50/60 transition"
+                    >
+                      “{p}”
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {messages.map((msg, idx) => (
+              <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {msg.role === 'assistant' && (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-white">
+                    <Bot className="h-4 w-4" />
+                  </div>
+                )}
+                <div className={`max-w-3xl space-y-3 ${msg.role === 'user' ? 'items-end flex flex-col' : ''}`}>
+                  <div
+                    className={`rounded-2xl px-4 py-3 text-sm space-y-1 ${
+                      msg.role === 'user'
+                        ? 'bg-gradient-to-r from-navy-900 to-blue-800 text-white'
+                        : 'bg-slate-100 text-slate-800'
+                    }`}
+                  >
+                    {renderFormattedText(msg.content)}
+                  </div>
+                  {msg.followUpOptions && msg.followUpOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {msg.followUpOptions.map((opt) => (
+                        <button
+                          key={opt}
+                          onClick={() => sendMessage(opt)}
+                          className="rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition"
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {msg.recommendations && msg.recommendations.length > 0 && (
+                    <div className="space-y-3 pt-2">
+                      {msg.recommendations.map((card, i) => (
+                        <RecommendationCard key={card._id} card={card} rank={i + 1} onViewDetails={setSelectedCard} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {msg.role === 'user' && (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                    <User className="h-4 w-4" />
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {loading && (
+              <div className="flex items-center gap-3 text-sm text-slate-500">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-900 text-white">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                </div>
+                <span>AI Assistant is thinking...</span>
+              </div>
+            )}
+            {error && <div className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+            <div ref={bottomRef} />
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendMessage();
+            }}
+            className="border-t border-slate-200 p-4 flex gap-2.5 bg-slate-50/50 rounded-b-3xl"
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask anything about credit cards..."
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-5 py-3 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50 transition"
+            >
+              <Send className="h-4 w-4" />
+              <span className="hidden sm:inline">Send</span>
+            </button>
+          </form>
+        </div>
+      </div>
+      <CardDetailModal card={selectedCard} onClose={() => setSelectedCard(null)} />
+    </DashboardLayout>
+  );
+};

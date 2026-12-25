@@ -1,0 +1,244 @@
+=====FILE: frontend/src/components/CreditCardVisual.tsx=====
+import React from 'react';
+import { CreditCard } from '../types';
+import { Wifi } from 'lucide-react';
+
+export const CreditCardVisual: React.FC<{ card: CreditCard; compact?: boolean }> = ({ card, compact }) => {
+  return (
+    <div
+      className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br ${card.cardGradient} text-white shadow-lg ring-1 ring-white/15 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${
+        compact ? 'p-4 h-40' : 'p-5 h-48'
+      } flex flex-col justify-between select-none`}
+    >
+      {/* Glossy metallic highlights */}
+      <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+      <div className="pointer-events-none absolute -bottom-12 -left-10 h-32 w-32 rounded-full bg-indigo-400/20 blur-2xl" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.14),transparent_55%)]" />
+
+      {/* Top Row: Bank + NFC */}
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/85">
+          {card.bankName}
+        </span>
+        <div className="flex items-center gap-2">
+          {card.isLifetimeFree && (
+            <span className="rounded-full border border-emerald-300/40 bg-emerald-400/20 px-2 py-0.5 text-[9px] font-bold tracking-wide text-emerald-200 backdrop-blur-sm">
+              LIFETIME FREE
+            </span>
+          )}
+          <Wifi className="h-4 w-4 rotate-90 text-white/75" />
+        </div>
+      </div>
+
+      {/* Middle Row: Metallic EMV Chip + Decorative Masked Pattern */}
+      <div className="relative z-10 flex items-center justify-between gap-3">
+        <div className="relative h-8 w-11 rounded-lg border border-amber-200/50 bg-gradient-to-br from-amber-200 via-yellow-400 to-amber-600 shadow-inner">
+          <div className="absolute inset-x-1.5 top-1/2 h-[1px] -translate-y-1/2 bg-amber-900/35" />
+          <div className="absolute inset-y-1.5 left-1/2 w-[1px] -translate-x-1/2 bg-amber-900/35" />
+          <div className="absolute inset-2 rounded-sm border border-amber-900/25" />
+        </div>
+        <p className="font-mono text-xs tracking-[0.2em] text-white/70">
+          •••• •••• •••• ••••
+        </p>
+      </div>
+
+      {/* Bottom Row: Card Name + Network Pill */}
+      <div className="relative z-10 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-widest text-white/60">Credit Card</p>
+          <p className={`truncate font-bold leading-snug text-white ${compact ? 'text-sm' : 'text-[15px]'}`}>
+            {card.cardName}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-md border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-sm">
+          {card.network.split('/')[0].trim()}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React from 'react';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import { Bookmark, GitCompare, ExternalLink, CheckCircle2, XCircle, AlertCircle, Sparkles, Calendar } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+export const RecommendationCard: React.FC<{
+  card: CreditCard;
+  rank?: number;
+  onViewDetails?: (card: CreditCard) => void;
+}> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard, user } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  const handleSave = async () => {
+    if (!user) {
+      alert('Please sign in to save credit cards.');
+      return;
+    }
+    await toggleSaveCard(card);
+  };
+
+  return (
+    <div
+      className={`rounded-3xl border bg-white p-5 sm:p-6 transition-all duration-200 hover:shadow-lg ${
+        rank === 1
+          ? 'border-indigo-300 shadow-md ring-1 ring-indigo-100'
+          : 'border-slate-200/90 shadow-sm'
+      }`}
+    >
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left: Visual Card + Action Buttons */}
+        <div className="lg:col-span-4 flex flex-col justify-between gap-4">
+          <div>
+            {rank === 1 && (
+              <span className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1 text-[11px] font-bold text-white shadow-sm">
+                <Sparkles className="h-3.5 w-3.5" /> #1 Best Match
+              </span>
+            )}
+            <CreditCardVisual card={card} />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={handleSave}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border transition ${
+                saved
+                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-indigo-600' : ''}`} />
+              {saved ? 'Saved' : 'Save Card'}
+            </button>
+
+            <button
+              onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold border transition ${
+                inCompare
+                  ? 'border-purple-600 bg-purple-50 text-purple-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              {inCompare ? 'In Compare' : 'Compare'}
+            </button>
+
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="col-span-2 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-navy-900 hover:bg-indigo-50 hover:text-indigo-700 transition"
+              >
+                View Full Card Details
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Card Metadata & AI Insights */}
+        <div className="lg:col-span-8 flex flex-col justify-between space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-indigo-600">{card.bankName}</p>
+              <h3 className="text-xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h3>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {card.categories.map((cat) => (
+                  <span
+                    key={cat}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600"
+                  >
+                    {cat}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-gradient-to-br from-navy-900 via-indigo-900 to-purple-800 px-4 py-2.5 text-center text-white shadow-sm">
+                <p className="text-2xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] font-medium text-indigo-200 mt-1">Preference Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-purple-50/50 p-3.5 text-sm text-navy-900">
+              <span className="font-bold text-indigo-700">Why AI recommends this card: </span>
+              {card.whyRecommended}
+            </div>
+          )}
+
+          {/* Key Stats Pills */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500">Joining Fee</p>
+              <p className="font-bold text-navy-900 mt-1">{card.joiningFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500">Annual Fee</p>
+              <p className="font-bold text-navy-900 mt-1">{card.annualFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500">Lounge Access</p>
+              <p className="font-semibold text-navy-900 mt-1 line-clamp-2">{card.airportLoungeAccess || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500">Eligibility</p>
+              <p className="font-semibold text-navy-900 mt-1 line-clamp-2">{card.eligibility || 'Not verified'}</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 text-xs">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3 space-y-1">
+              <p className="font-bold text-navy-900">Rewards & Cashback</p>
+              <p className="text-slate-600 leading-relaxed">
+                {card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3 space-y-1.5">
+              <p className="font-bold text-navy-900">Pros & Cons</p>
+              <ul className="space-y-1 text-slate-600">
+                {card.pros.slice(0, 2).map((p, i) => (
+                  <li key={i} className="flex items-start gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 mt-0.5" />
+                    <span>{p}</span>
+                  </li>
+                ))}
+                {card.cons.slice(0, 1).map((c, i) => (
+                  <li key={i} className="flex items-start gap-1.5 text-rose-700">
+                    <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-500 mt-0.5" />
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" /> Verified: {card.lastVerifiedDate}
+            </span>
+            {card.scoreDisclaimer && (
+              <span className="inline-flex items-center gap-1 text-[11px]">
+                <AlertCircle className="h-3.5 w-3.5 text-amber-500" /> Match score ≠ approval probability
+              </span>
+            )}
+            <a
+              href={card.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 font-semibold text-indigo-700 hover:bg-indigo-100 transition"
+            >
+              Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

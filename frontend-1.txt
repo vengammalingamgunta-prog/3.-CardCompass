@@ -1,0 +1,692 @@
+=====FILE: frontend/tailwind.config.js=====
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        navy: { 900: '#0B1437', 800: '#111C44', 700: '#1B254B' },
+      },
+      fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+    },
+  },
+  plugins: [],
+};
+
+=====FILE: frontend/vite.config.ts=====
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 5173 },
+});
+
+=====FILE: frontend/index.html=====
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CardCompass – Find Your Perfect Credit Card with AI Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+=====FILE: frontend/src/index.css=====
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+=====FILE: frontend/src/main.tsx=====
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { AuthPage } from './pages/AuthPage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+
+const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { token, loading } = useAuth();
+  if (loading) return <div className="p-10 text-center text-sm text-slate-500">Loading CardCompass...</div>;
+  return token ? <>{children}</> : <Navigate to="/login" replace />;
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="/explore" element={<ExploreCategoriesPage />} />
+            <Route path="/recommendations" element={<RecommendationsPage />} />
+            <Route path="/compare" element={<CompareCardsPage />} />
+            <Route path="/finder" element={<AICardFinderPage />} />
+            <Route path="/assistant" element={<ProtectedRoute><AIAssistantPage /></ProtectedRoute>} />
+            <Route path="/saved" element={<SavedCardsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}
+
+=====FILE: frontend/src/types/index.ts=====
+export type CardCategory =
+  | 'Travel Credit Cards'
+  | 'Cashback Credit Cards'
+  | 'Rewards Credit Cards'
+  | 'Shopping Credit Cards'
+  | 'Fuel Credit Cards'
+  | 'Lifestyle Credit Cards'
+  | 'Dining Credit Cards'
+  | 'Lifetime Free Credit Cards';
+
+export interface CreditCard {
+  _id: string;
+  slug: string;
+  bankName: string;
+  cardName: string;
+  categories: CardCategory[];
+  cardGradient: string;
+  network: string;
+  joiningFee: string;
+  annualFee: string;
+  annualFeeNumeric: number;
+  feeWaiverCondition: string;
+  rewardPoints: string;
+  cashback: string;
+  airportLoungeAccess: string;
+  fuelSurchargeWaiver: string;
+  shoppingOffers: string;
+  travelBenefits: string;
+  diningBenefits: string;
+  forexMarkup: string;
+  eligibility: string;
+  pros: string[];
+  cons: string[];
+  officialUrl: string;
+  lastVerifiedDate: string;
+  isLifetimeFree: boolean;
+  hasLoungeAccess: boolean;
+  matchScore?: number;
+  scoreBreakdown?: {
+    feeFit: number;
+    categoryFit: number;
+    loungeAndTravelFit: number;
+    cashbackAndShoppingFit: number;
+  };
+  scoreDisclaimer?: string;
+  whyRecommended?: string;
+}
+
+export interface UserPreferences {
+  preferredCategories: string[];
+  annualFeePreference: 'Lifetime Free' | 'Below ₹1,000' | '₹1,000–₹3,000' | 'Above ₹3,000' | 'Any';
+  monthlySpendRange: string;
+  travelFrequency: 'Rarely' | 'Occasional' | 'Frequent';
+  shoppingPreference: string;
+  loungeAccessNeeded: boolean;
+}
+
+export interface User {
+  id: string;
+  fullName: string;
+  email: string;
+  preferences: UserPreferences;
+  savedCards: CreditCard[];
+}
+
+export interface ResearchMetadata {
+  mode: 'live_ai_web_search' | 'demo_sample_data';
+  checkedDate: string;
+  sources: string[];
+  extractedPreferences?: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  _id?: string;
+  role: 'user' | 'assistant';
+  content: string;
+  followUpOptions?: string[];
+  recommendations?: CreditCard[];
+  researchMetadata?: ResearchMetadata;
+  createdAt?: string;
+}
+
+export interface Conversation {
+  _id: string;
+  title: string;
+  collectedPreferences: Record<string, unknown>;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+=====FILE: frontend/src/services/api.ts=====
+import axios from 'axios';
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.port === '5173' ? 'http://localhost:5000/api' : '/api');
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cardcompass_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const authAPI = {
+  register: (data: { fullName: string; email: string; password: string }) => api.post('/auth/register', data),
+  login: (data: { email: string; password: string }) => api.post('/auth/login', data),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+};
+
+export const userAPI = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: Record<string, unknown>) => api.put('/users/profile', data),
+  getSavedCards: () => api.get('/users/saved-cards'),
+  toggleSaveCard: (cardId: string) => api.post(`/users/saved-cards/${cardId}`),
+};
+
+export const cardsAPI = {
+  getAll: (params?: { category?: string; search?: string; feeFilter?: string }) => api.get('/cards', { params }),
+  getRecommendations: (preferences: Record<string, unknown>, isAuthenticated: boolean) =>
+    api.post(isAuthenticated ? '/cards/recommendations' : '/cards/recommendations/public', { preferences }),
+  compare: (cardIds: string[], preferences?: Record<string, unknown>) => api.post('/cards/compare', { cardIds, preferences }),
+};
+
+export const aiAPI = {
+  chat: (message: string, conversationId?: string) => api.post('/ai/chat', { message, conversationId }),
+  finder: (query: string, followUpPreferences?: Record<string, unknown>) => api.post('/ai/finder', { query, followUpPreferences }),
+  getHistory: () => api.get('/ai/history'),
+  clearHistory: (conversationId: string) => api.delete(`/ai/history/${conversationId}`),
+};
+
+export const systemAPI = {
+  health: () => api.get('/health'),
+};
+
+export default api;
+
+=====FILE: frontend/src/context/AuthContext.tsx=====
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, CreditCard } from '../types';
+import { authAPI, userAPI } from '../services/api';
+
+interface AuthContextType {
+  user: User | null;
+  token: string | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (fullName: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+  toggleSaveCard: (card: CreditCard) => Promise<void>;
+  isCardSaved: (cardId: string) => boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(localStorage.getItem('cardcompass_token'));
+  const [loading, setLoading] = useState<boolean>(true);
+
+  const refreshProfile = async () => {
+    if (!localStorage.getItem('cardcompass_token')) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const { data } = await userAPI.getProfile();
+      setUser(data.user);
+    } catch {
+      localStorage.removeItem('cardcompass_token');
+      setToken(null);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshProfile();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const { data } = await authAPI.login({ email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  const register = async (fullName: string, email: string, password: string) => {
+    const { data } = await authAPI.register({ fullName, email, password });
+    localStorage.setItem('cardcompass_token', data.token);
+    setToken(data.token);
+    setUser(data.user);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('cardcompass_token');
+    setToken(null);
+    setUser(null);
+  };
+
+  const toggleSaveCard = async (card: CreditCard) => {
+    if (!token) throw new Error('Please log in to save credit cards to your account.');
+    const { data } = await userAPI.toggleSaveCard(card._id);
+    setUser((prev) => (prev ? { ...prev, savedCards: data.savedCards } : prev));
+  };
+
+  const isCardSaved = (cardId: string) => Boolean(user?.savedCards?.some((c) => c._id === cardId));
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, refreshProfile, toggleSaveCard, isCardSaved }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+};
+
+=====FILE: frontend/src/context/AppContext.tsx=====
+import React, { createContext, useContext, useState } from 'react';
+import { CreditCard } from '../types';
+
+interface AppContextType {
+  compareList: CreditCard[];
+  addToCompare: (card: CreditCard) => void;
+  removeFromCompare: (cardId: string) => void;
+  setCompareCards: (cards: CreditCard[]) => void;
+  clearCompare: () => void;
+  latestRecommendations: CreditCard[];
+  setLatestRecommendations: (cards: CreditCard[]) => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [compareList, setCompareList] = useState<CreditCard[]>([]);
+  const [latestRecommendations, setLatestRecommendations] = useState<CreditCard[]>([]);
+
+  const addToCompare = (card: CreditCard) => {
+    setCompareList((prev) => {
+      if (prev.some((c) => c._id === card._id)) return prev;
+      if (prev.length >= 4) return [...prev.slice(1), card];
+      return [...prev, card];
+    });
+  };
+
+  const removeFromCompare = (cardId: string) => setCompareList((prev) => prev.filter((c) => c._id !== cardId));
+  const setCompareCards = (cards: CreditCard[]) => setCompareList(cards.slice(0, 4));
+  const clearCompare = () => setCompareList([]);
+
+  return (
+    <AppContext.Provider value={{ compareList, addToCompare, removeFromCompare, setCompareCards, clearCompare, latestRecommendations, setLatestRecommendations }}>
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+};
+
+=====FILE: frontend/src/components/Navbar.tsx=====
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Compass, Sparkles, ArrowRight } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export const Navbar: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 via-indigo-700 to-purple-600 text-white shadow-sm">
+            <Compass className="h-5 w-5" />
+          </div>
+          <div>
+            <span className="text-lg font-extrabold tracking-tight text-navy-900">CardCompass</span>
+            <span className="ml-1.5 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-bold text-indigo-700">AI</span>
+          </div>
+        </Link>
+
+        <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
+          <Link to="/explore" className="hover:text-navy-900 transition">Explore Cards</Link>
+          <Link to="/finder" className="hover:text-navy-900 transition">AI Card Finder</Link>
+          <Link to="/compare" className="hover:text-navy-900 transition">Compare</Link>
+          <Link to="/recommendations" className="hover:text-navy-900 transition">Recommendations</Link>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          {user ? (
+            <button onClick={() => navigate('/assistant')} className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-900 transition">
+              <Sparkles className="h-4 w-4 text-purple-300" /> Open Dashboard
+            </button>
+          ) : (
+            <>
+              <Link to="/login" className="text-sm font-semibold text-slate-700 hover:text-navy-900 px-3 py-2">Sign In</Link>
+              <Link to="/register" className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition">
+                Get Started <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
+
+=====FILE: frontend/src/components/DashboardLayout.tsx=====
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bot, Compass, GitCompare, Bookmark, User, Sparkles, Award, LogOut, Menu, X, ShieldCheck, LayoutGrid } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+const navItems = [
+  { path: '/assistant', label: 'AI Assistant', icon: Bot },
+  { path: '/finder', label: 'AI Card Finder', icon: Sparkles },
+  { path: '/explore', label: 'Explore Categories', icon: LayoutGrid },
+  { path: '/recommendations', label: 'Recommendations', icon: Award },
+  { path: '/compare', label: 'Compare Cards', icon: GitCompare },
+  { path: '/saved', label: 'Saved Cards', icon: Bookmark },
+  { path: '/profile', label: 'Profile & Prefs', icon: User },
+];
+
+export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, logout } = useAuth();
+  const { compareList } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <div className="flex min-h-screen bg-slate-50">
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-navy-900 text-slate-200 transition-transform duration-200 lg:static lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 text-white">
+              <Compass className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-base font-bold text-white leading-none">CardCompass</p>
+              <p className="text-[11px] text-indigo-300 mt-0.5">AI Credit Card Agent</p>
+            </div>
+          </Link>
+          <button onClick={() => setMobileOpen(false)} className="lg:hidden text-slate-400 hover:text-white"><X className="h-5 w-5" /></button>
+        </div>
+
+        <nav className="flex-1 space-y-1 px-3 py-4">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = location.pathname === item.path;
+            return (
+              <Link key={item.path} to={item.path} onClick={() => setMobileOpen(false)} className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${active ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`}>
+                <span className="flex items-center gap-3"><Icon className="h-4 w-4" />{item.label}</span>
+                {item.path === '/compare' && compareList.length > 0 && (
+                  <span className="rounded-full bg-indigo-400/20 px-2 py-0.5 text-xs font-semibold text-indigo-200">{compareList.length}</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/10 p-4 space-y-3">
+          <div className="rounded-xl bg-white/5 p-3 text-xs text-slate-300 flex items-start gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+            <span>Credit cards only. Never share card numbers, CVV, PIN, or OTP.</span>
+          </div>
+          {user ? (
+            <div className="flex items-center justify-between pt-1">
+              <div className="truncate pr-2">
+                <p className="text-sm font-semibold text-white truncate">{user.fullName}</p>
+                <p className="text-xs text-slate-400 truncate">{user.email}</p>
+              </div>
+              <button onClick={() => { logout(); navigate('/login'); }} title="Logout" className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-rose-300 transition">
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <Link to="/login" className="block w-full rounded-xl bg-indigo-600 py-2 text-center text-sm font-semibold text-white hover:bg-indigo-500">Sign In</Link>
+          )}
+        </div>
+      </aside>
+
+      <div className="flex flex-1 flex-col min-w-0">
+        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"><Menu className="h-5 w-5" /></button>
+          <span className="font-bold text-navy-900">CardCompass</span>
+          <Link to="/profile" className="text-xs font-semibold text-indigo-600">{user ? 'Profile' : 'Sign In'}</Link>
+        </header>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/components/CreditCardVisual.tsx=====
+import React from 'react';
+import { CreditCard } from '../types';
+import { Wifi } from 'lucide-react';
+
+export const CreditCardVisual: React.FC<{ card: CreditCard; compact?: boolean }> = ({ card, compact }) => (
+  <div className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${card.cardGradient} text-white shadow-md ${compact ? 'p-4 h-36' : 'p-5 h-44'} flex flex-col justify-between`}>
+    <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-xl" />
+    <div className="flex items-center justify-between">
+      <span className="text-xs font-semibold uppercase tracking-wider text-white/80">{card.bankName}</span>
+      <Wifi className="h-4 w-4 rotate-90 text-white/70" />
+    </div>
+    <div className="flex items-center gap-2"><div className="h-7 w-10 rounded-md bg-gradient-to-br from-amber-200 to-yellow-500/90 opacity-90" /></div>
+    <div className="flex items-end justify-between gap-2">
+      <div>
+        <p className={`font-bold leading-tight ${compact ? 'text-sm' : 'text-base'}`}>{card.cardName}</p>
+        <p className="text-[11px] text-white/75 mt-0.5">{card.network}</p>
+      </div>
+      {card.isLifetimeFree && (
+        <span className="shrink-0 rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200 border border-emerald-300/30">LIFETIME FREE</span>
+      )}
+    </div>
+  </div>
+);
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React from 'react';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import { Bookmark, GitCompare, ExternalLink, CheckCircle2, AlertCircle, Sparkles, Calendar } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+export const RecommendationCard: React.FC<{ card: CreditCard; rank?: number; onViewDetails?: (card: CreditCard) => void }> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard, user } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  const handleSave = async () => {
+    if (!user) { alert('Please sign in to save credit cards.'); return; }
+    await toggleSaveCard(card);
+  };
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition">
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-4 flex flex-col justify-between gap-4">
+          <div>
+            {rank === 1 && (
+              <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 border border-indigo-200">
+                <Sparkles className="h-3.5 w-3.5" /> Top Match
+              </span>
+            )}
+            <CreditCardVisual card={card} />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={handleSave} className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${saved ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-indigo-600' : ''}`} />{saved ? 'Saved' : 'Save'}
+            </button>
+            <button onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))} className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${inCompare ? 'border-purple-600 bg-purple-50 text-purple-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+              <GitCompare className="h-3.5 w-3.5" />{inCompare ? 'In Compare' : 'Compare'}
+            </button>
+            {onViewDetails && (
+              <button onClick={() => onViewDetails(card)} className="w-full rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-200 transition">Full Card Details</button>
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 flex flex-col justify-between space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">{card.bankName}</p>
+              <h3 className="text-xl font-bold text-navy-900">{card.cardName}</h3>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {card.categories.map((cat) => (
+                  <span key={cat} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{cat}</span>
+                ))}
+              </div>
+            </div>
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-gradient-to-br from-navy-900 to-indigo-800 px-4 py-2 text-center text-white">
+                <p className="text-2xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] text-indigo-200 mt-1">Preference Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-sm text-navy-900">
+              <span className="font-semibold text-indigo-700">Why AI recommends this card: </span>{card.whyRecommended}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+            <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100"><p className="text-slate-500">Joining Fee</p><p className="font-semibold text-navy-900 mt-0.5">{card.joiningFee || 'Not verified'}</p></div>
+            <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100"><p className="text-slate-500">Annual Fee</p><p className="font-semibold text-navy-900 mt-0.5">{card.annualFee || 'Not verified'}</p></div>
+            <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100"><p className="text-slate-500">Lounge Access</p><p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.airportLoungeAccess || 'Not verified'}</p></div>
+            <div className="rounded-xl bg-slate-50 p-2.5 border border-slate-100"><p className="text-slate-500">Eligibility</p><p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.eligibility || 'Not verified'}</p></div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 text-xs">
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-700">Rewards & Cashback</p>
+              <p className="text-slate-600">{card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-emerald-700 flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5" /> Pros & Cons</p>
+              <ul className="text-slate-600 space-y-0.5">
+                {card.pros.slice(0, 2).map((p, i) => <li key={i}>+ {p}</li>)}
+                {card.cons.slice(0, 1).map((c, i) => <li key={i} className="text-rose-700">- {c}</li>)}
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> Verified: {card.lastVerifiedDate}</span>
+            {card.scoreDisclaimer && <span className="inline-flex items-center gap-1 text-[11px]"><AlertCircle className="h-3.5 w-3.5 text-amber-500" /> Match score ≠ approval probability</span>}
+            <a href={card.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-800">
+              Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/components/CardDetailModal.tsx=====
+import React from 'react';
+import { CreditCard } from '../types';
+import { X, ExternalLink, Calendar } from 'lucide-react';
+import { CreditCardVisual } from './CreditCardVisual';
+
+export const CardDetailModal: React.FC<{ card: CreditCard | null; onClose: () => void }> = ({ card, onClose }) => {
+  if (!card) return null;
+  const fields = [
+    ['Bank Name', card.bankName], ['Card Name', card.cardName], ['Joining Fee', card.joiningFee],
+    ['Annual Fee', card.annualFee], ['Fee Waiver Condition', card.feeWaiverCondition],
+    ['Reward Points', card.rewardPoints], ['Cashback', card.cashback],
+    ['Airport Lounge Access', card.airportLoungeAccess], ['Fuel Surcharge Waiver', card.fuelSurchargeWaiver],
+    ['Shopping Offers', card.shoppingOffers], ['Travel Benefits', card.travelBenefits],
+    ['Dining Benefits', card.diningBenefits], ['Forex Markup', card.forexMarkup], ['Eligibility', card.eligibility],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          <div>
+            <p className="text-xs font-bold uppercase text-indigo-600">{card.bankName}</p>
+            <h2 className="text-xl font-bold text-navy-900">{card.cardName}</h2>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="my-4 max-w-sm"><CreditCardVisual card={card} compact /></div>
+        <div className="divide-y divide-slate-100 text-sm">
+          {fields.map(([label, value]) => (
+            <div key={label} className="grid grid-cols-3 gap-3 py-2.5">
+              <span className="font-medium text-slate-500">{label}</span>
+              <span className="col-span-2 text-navy-900">{value || 'Not verified'}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Calendar className="h-3.5 w-3.5" /> Information checked: {card.lastVerifiedDate}</span>
+          <a href={card.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-900">
+            Visit Official Issuer Website <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+};

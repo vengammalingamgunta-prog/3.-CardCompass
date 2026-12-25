@@ -1,0 +1,1106 @@
+=====FILE: backend/models/CardApplication.js=====
+const mongoose = require('mongoose');
+
+const cardApplicationSchema = new mongoose.Schema(
+  {
+    card: { type: mongoose.Schema.Types.ObjectId, ref: 'CreditCard', required: true },
+    cardSlug: { type: String, required: true },
+    cardName: { type: String, required: true },
+    bankName: { type: String, required: true },
+    applicantLabel: { type: String, default: 'Website Visitor' },
+    affiliateNetwork: { type: String, default: 'ProfitShare' },
+    totalCommission: { type: Number, default: 0 },
+    userCashbackAmount: { type: Number, default: 0 },
+    hostProfit: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['Pending', 'Purchased', 'Rejected'],
+      default: 'Pending',
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('CardApplication', cardApplicationSchema);
+
+=====FILE: backend/controllers/cardController.js=====
+const CreditCard = require('../models/CreditCard');
+const CardApplication = require('../models/CardApplication');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const sanitizeForPublicUser = (card) => {
+  const { totalCommission, ...publicCard } = card;
+  return publicCard;
+};
+
+const getHostPin = () => process.env.HOST_PIN || '1234';
+
+exports.getAllCards = async (req, res, next) => {
+  try {
+    const { category, search, feeFilter } = req.query;
+    const query = {};
+    if (category && category !== 'All') query.categories = category;
+    if (feeFilter === 'Lifetime Free') query.isLifetimeFree = true;
+    else if (feeFilter === 'Below ₹1,000') query.annualFeeNumeric = { $lte: 1000 };
+    else if (feeFilter === '₹1,000–₹3,000') query.annualFeeNumeric = { $gte: 1000, $lte: 3000 };
+    else if (feeFilter === 'Above ₹3,000') query.annualFeeNumeric = { $gt: 3000 };
+
+    let cards = await CreditCard.find(query).lean();
+    if (search) {
+      const q = search.toLowerCase();
+      cards = cards.filter(
+        (c) =>
+          c.cardName.toLowerCase().includes(q) ||
+          c.bankName.toLowerCase().includes(q) ||
+          c.cashback.toLowerCase().includes(q) ||
+          c.travelBenefits.toLowerCase().includes(q) ||
+          c.categories.some((cat) => cat.toLowerCase().includes(q))
+      );
+    }
+    res.json({ success: true, count: cards.length, cards: cards.map(sanitizeForPublicUser) });
+  } catch (error) { next(error); }
+};
+
+exports.getRecommendations = async (req, res, next) => {
+  try {
+    const prefs = req.body.preferences || req.user?.preferences || {};
+    const cards = await CreditCard.find().lean();
+    const ranked = cards
+      .map((card) => ({
+        ...sanitizeForPublicUser(card),
+        ...scoreCardForPreferences(card, {
+          annualFeePreference: prefs.annualFeePreference,
+          categories: prefs.preferredCategories || prefs.categories || [],
+          needsLoungeAccess: prefs.loungeAccessNeeded ?? prefs.needsLoungeAccess,
+          rawQuery: prefs.rawQuery || prefs.shoppingPreference || '',
+        }),
+      }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    res.json({ success: true, checkedDate: new Date().toISOString().split('T')[0], recommendations: ranked });
+  } catch (error) { next(error); }
+};
+
+exports.compareCards = async (req, res, next) => {
+  try {
+    const { cardIds, preferences = {} } = req.body;
+    if (!Array.isArray(cardIds) || cardIds.length < 2) {
+      return res.status(400).json({ success: false, message: 'Select at least 2 credit cards to compare.' });
+    }
+    const cards = await CreditCard.find({ _id: { $in: cardIds } }).lean();
+    const scored = cards
+      .map((c) => ({ ...sanitizeForPublicUser(c), ...scoreCardForPreferences(c, preferences) }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    const winner = scored[0];
+    res.json({
+      success: true,
+      cards: scored,
+      bestMatchId: winner?._id,
+      comparisonSummary: winner
+        ? `${winner.cardName} (${winner.matchScore}% match) aligns best with your stated requirements: ${winner.whyRecommended}`
+        : 'Comparison complete.',
+    });
+  } catch (error) { next(error); }
+};
+
+exports.trackApplyClick = async (req, res, next) => {
+  try {
+    const { cardId } = req.params;
+    const card = await CreditCard.findById(cardId).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Card not found.' });
+
+    const total = card.totalCommission ?? 0;
+    const userCut = card.userCashbackAmount ?? 0;
+    const hostProfit = total - userCut;
+
+    const app = await CardApplication.create({
+      card: card._id,
+      cardSlug: card.slug,
+      cardName: card.cardName,
+      bankName: card.bankName,
+      applicantLabel: req.body?.applicantLabel || 'Website Visitor',
+      affiliateNetwork: 'ProfitShare',
+      totalCommission: total,
+      userCashbackAmount: userCut,
+      hostProfit,
+      status: 'Pending',
+    });
+
+    res.status(201).json({ success: true, application: app });
+  } catch (error) { next(error); }
+};
+
+exports.hostVerifyAndList = async (req, res, next) => {
+  try {
+    const { pin } = req.body;
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Invalid Host PIN.' });
+    }
+    const [cards, applications] = await Promise.all([
+      CreditCard.find().sort({ bankName: 1, cardName: 1 }).lean(),
+      CardApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
+    ]);
+    res.json({ success: true, cards, applications });
+  } catch (error) { next(error); }
+};
+
+exports.hostUpdateCard = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { cardId } = req.params;
+    const { totalCommission, userCashbackAmount, affiliateUrl } = req.body;
+
+    const updates = {};
+    if (totalCommission !== undefined) updates.totalCommission = Math.max(0, Number(totalCommission) || 0);
+    if (userCashbackAmount !== undefined) updates.userCashbackAmount = Math.max(0, Number(userCashbackAmount) || 0);
+    if (typeof affiliateUrl === 'string') updates.affiliateUrl = affiliateUrl.trim();
+
+    const updated = await CreditCard.findByIdAndUpdate(cardId, { $set: updates }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ success: false, message: 'Card not found.' });
+    res.json({ success: true, card: updated });
+  } catch (error) { next(error); }
+};
+
+exports.hostUpdateApplicationStatus = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { appId } = req.params;
+    const { status } = req.body;
+    if (!['Pending', 'Purchased', 'Rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value.' });
+    }
+    const updated = await CardApplication.findByIdAndUpdate(appId, { $set: { status } }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ success: false, message: 'Application record not found.' });
+    res.json({ success: true, application: updated });
+  } catch (error) { next(error); }
+};
+
+exports.hostAddManualPurchase = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { cardId, applicantLabel, status } = req.body;
+    const card = await CreditCard.findById(cardId).lean();
+    if (!card) return res.status(404).json({ success: false, message: 'Card not found.' });
+
+    const total = card.totalCommission ?? 0;
+    const userCut = card.userCashbackAmount ?? 0;
+
+    const app = await CardApplication.create({
+      card: card._id,
+      cardSlug: card.slug,
+      cardName: card.cardName,
+      bankName: card.bankName,
+      applicantLabel: (applicantLabel && applicantLabel.trim()) || 'ProfitShare Order',
+      affiliateNetwork: 'ProfitShare',
+      totalCommission: total,
+      userCashbackAmount: userCut,
+      hostProfit: total - userCut,
+      status: ['Pending', 'Purchased', 'Rejected'].includes(status) ? status : 'Purchased',
+    });
+
+    res.status(201).json({ success: true, application: app });
+  } catch (error) { next(error); }
+};
+
+=====FILE: backend/routes/cardRoutes.js=====
+const express = require('express');
+const {
+  getAllCards,
+  getRecommendations,
+  compareCards,
+  trackApplyClick,
+  hostVerifyAndList,
+  hostUpdateCard,
+  hostUpdateApplicationStatus,
+  hostAddManualPurchase,
+} = require('../controllers/cardController');
+const { protect } = require('../middleware/authMiddleware');
+const router = express.Router();
+
+router.get('/', getAllCards);
+router.post('/recommendations', protect, getRecommendations);
+router.post('/recommendations/public', getRecommendations);
+router.post('/compare', compareCards);
+router.post('/track-apply/:cardId', trackApplyClick);
+
+// Host ProfitShare Analytics, Purchases & Cashback Management
+router.post('/host/verify', hostVerifyAndList);
+router.put('/host/:cardId', hostUpdateCard);
+router.put('/host/applications/:appId', hostUpdateApplicationStatus);
+router.post('/host/applications/manual', hostAddManualPurchase);
+
+module.exports = router;
+
+=====FILE: frontend/src/types/index.ts=====
+export type CardCategory =
+  | 'Travel Credit Cards'
+  | 'Cashback Credit Cards'
+  | 'Rewards Credit Cards'
+  | 'Shopping Credit Cards'
+  | 'Fuel Credit Cards'
+  | 'Lifestyle Credit Cards'
+  | 'Dining Credit Cards'
+  | 'Lifetime Free Credit Cards';
+
+export interface CreditCard {
+  _id: string;
+  slug: string;
+  bankName: string;
+  cardName: string;
+  categories: CardCategory[];
+  cardGradient: string;
+  network: string;
+  joiningFee: string;
+  annualFee: string;
+  annualFeeNumeric: number;
+  feeWaiverCondition: string;
+  rewardPoints: string;
+  cashback: string;
+  airportLoungeAccess: string;
+  fuelSurchargeWaiver: string;
+  shoppingOffers: string;
+  travelBenefits: string;
+  diningBenefits: string;
+  forexMarkup: string;
+  eligibility: string;
+  minAge?: number;
+  maxAge?: number;
+  minSalaryText?: string;
+  minSalaryNumeric?: number;
+  cibilRequirement?: string;
+  documentsRequired?: string;
+  userCashbackAmount?: number;
+  totalCommission?: number;
+  affiliateUrl?: string;
+  pros: string[];
+  cons: string[];
+  officialUrl: string;
+  lastVerifiedDate: string;
+  isLifetimeFree: boolean;
+  hasLoungeAccess: boolean;
+  matchScore?: number;
+  scoreBreakdown?: {
+    feeFit: number;
+    categoryFit: number;
+    loungeAndTravelFit: number;
+    cashbackAndShoppingFit: number;
+  };
+  scoreDisclaimer?: string;
+  whyRecommended?: string;
+}
+
+export interface CardApplication {
+  _id: string;
+  card: string;
+  cardSlug: string;
+  cardName: string;
+  bankName: string;
+  applicantLabel: string;
+  affiliateNetwork: string;
+  totalCommission: number;
+  userCashbackAmount: number;
+  hostProfit: number;
+  status: 'Pending' | 'Purchased' | 'Rejected';
+  createdAt: string;
+}
+
+export interface UserPreferences {
+  preferredCategories: string[];
+  annualFeePreference: 'Lifetime Free' | 'Below ₹1,000' | '₹1,000–₹3,000' | 'Above ₹3,000' | 'Any';
+  monthlySpendRange: string;
+  travelFrequency: 'Rarely' | 'Occasional' | 'Frequent';
+  shoppingPreference: string;
+  loungeAccessNeeded: boolean;
+}
+
+export interface User {
+  id: string;
+  fullName: string;
+  email: string;
+  preferences: UserPreferences;
+  savedCards: CreditCard[];
+  compareCards?: CreditCard[];
+}
+
+export interface ResearchMetadata {
+  mode: 'live_ai_web_search' | 'demo_sample_data';
+  checkedDate: string;
+  sources: string[];
+  extractedPreferences?: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  _id?: string;
+  role: 'user' | 'assistant';
+  content: string;
+  followUpOptions?: string[];
+  recommendations?: CreditCard[];
+  researchMetadata?: ResearchMetadata;
+  createdAt?: string;
+}
+
+export interface Conversation {
+  _id: string;
+  title: string;
+  collectedPreferences: Record<string, unknown>;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+=====FILE: frontend/src/services/api.ts=====
+import axios from 'axios';
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.port === '5173' ? 'http://localhost:5000/api' : '/api');
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cardcompass_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const authAPI = {
+  autoSession: () => api.post('/auth/auto-session'),
+};
+
+export const userAPI = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: Record<string, unknown>) => api.put('/users/profile', data),
+  getSavedCards: () => api.get('/users/saved-cards'),
+  toggleSaveCard: (cardId: string) => api.post(`/users/saved-cards/${cardId}`),
+  updateCompareCards: (cardIds: string[]) => api.put('/users/compare-cards', { cardIds }),
+};
+
+export const cardsAPI = {
+  getAll: (params?: { category?: string; search?: string; feeFilter?: string }) => api.get('/cards', { params }),
+  getRecommendations: (preferences: Record<string, unknown>, isAuthenticated: boolean) =>
+    api.post(isAuthenticated ? '/cards/recommendations' : '/cards/recommendations/public', { preferences }),
+  compare: (cardIds: string[], preferences?: object) => api.post('/cards/compare', { cardIds, preferences }),
+  trackApply: (cardId: string, applicantLabel?: string) => api.post(`/cards/track-apply/${cardId}`, { applicantLabel }),
+  hostVerify: (pin: string) => api.post('/cards/host/verify', { pin }),
+  hostUpdateCard: (cardId: string, data: { totalCommission: number; userCashbackAmount: number; affiliateUrl: string }, pin: string) =>
+    api.put(`/cards/host/${cardId}`, data, { headers: { 'x-host-pin': pin } }),
+  hostUpdateApplicationStatus: (appId: string, status: 'Pending' | 'Purchased' | 'Rejected', pin: string) =>
+    api.put(`/cards/host/applications/${appId}`, { status }, { headers: { 'x-host-pin': pin } }),
+  hostAddManualPurchase: (data: { cardId: string; applicantLabel: string; status: 'Pending' | 'Purchased' | 'Rejected' }, pin: string) =>
+    api.post('/cards/host/applications/manual', data, { headers: { 'x-host-pin': pin } }),
+};
+
+export const aiAPI = {
+  chat: (message: string, conversationId?: string) => api.post('/ai/chat', { message, conversationId }),
+  finder: (query: string, followUpPreferences?: Record<string, unknown>) => api.post('/ai/finder', { query, followUpPreferences }),
+  getHistory: () => api.get('/ai/history'),
+  clearHistory: (conversationId: string) => api.delete(`/ai/history/${conversationId}`),
+};
+
+export const systemAPI = {
+  health: () => api.get('/health'),
+};
+
+export default api;
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React, { useState } from 'react';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import {
+  Bookmark,
+  GitCompare,
+  ExternalLink,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ShieldCheck,
+  Gift,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+import { cardsAPI } from '../services/api';
+
+const FALLBACK_AFFILIATE_LINKS: Record<string, string> = {
+  'hdfc-regalia-gold': 'https://bitli.in/sFMo6la',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+  'hdfc-shoppers-stop': 'https://bitli.in/Oa71PJR',
+  'bpcl-sbi-card': 'https://bitli.in/qrs9HoS',
+  'sbi-flipkart': 'https://bitli.in/AJX5Ti8',
+  'hdfc-swiggy-ornge': 'https://bitli.in/dqPzFMB',
+  'sbi-cashback-card': 'https://bitli.in/qJYtlXw',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'federal-scapia': 'https://bitli.in/go2KwpY',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
+  'indusind-tiger': 'https://bitli.in/2W3JGba',
+};
+
+export const RecommendationCard: React.FC<{
+  card: CreditCard;
+  rank?: number;
+  onViewDetails?: (card: CreditCard) => void;
+}> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard, user } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  const [eligOpen, setEligOpen] = useState(false);
+  const [age, setAge] = useState(24);
+  const [salary, setSalary] = useState(30000);
+  const [eligChecked, setEligChecked] = useState(false);
+
+  const applyAffiliateUrl = card.affiliateUrl || FALLBACK_AFFILIATE_LINKS[card.slug] || null;
+  const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+
+  const minAge = card.minAge ?? 21;
+  const maxAge = card.maxAge ?? 65;
+  const minSal = card.minSalaryNumeric ?? 0;
+
+  const evaluateQuickEligibility = () => {
+    if (age < minAge || age > maxAge) {
+      return { ok: 'no', msg: `Requires age between ${minAge} and ${maxAge} years.` };
+    }
+    if (card.slug === 'hdfc-upi-rupay') {
+      return { ok: 'verify', msg: 'Available only for existing HDFC Bank credit cardholders.' };
+    }
+    if (minSal > 0) {
+      if (salary >= minSal) {
+        return { ok: 'yes', msg: `You meet the age (${minAge}–${maxAge}) and ₹${minSal.toLocaleString('en-IN')}+ monthly salary criteria!` };
+      }
+      return { ok: 'no', msg: `Requires ₹${minSal.toLocaleString('en-IN')}+ monthly salary.` };
+    }
+    return {
+      ok: 'verify',
+      msg: `Age (${minAge}–${maxAge}) looks good! Exact salary threshold is not published — verify on official bank page.`,
+    };
+  };
+
+  const quickResult = eligChecked ? evaluateQuickEligibility() : null;
+
+  const handleTrackApply = () => {
+    cardsAPI.trackApply(card._id, user?.fullName || 'Website Visitor').catch(() => {});
+  };
+
+  return (
+    <div
+      className={`rounded-3xl border bg-white p-5 sm:p-6 transition-all duration-200 hover:shadow-md ${
+        rank === 1 ? 'border-blue-300 shadow-sm ring-1 ring-blue-100' : 'border-slate-200'
+      }`}
+    >
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-4 space-y-3.5">
+          {rank === 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5" /> #1 Best Match
+            </span>
+          )}
+
+          <CreditCardVisual card={card} />
+
+          {userCashback > 0 && (
+            <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-emerald-900">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                <Gift className="h-4 w-4 text-emerald-600 shrink-0" />
+                User Cashback Bonus
+              </span>
+              <span className="text-sm font-extrabold text-emerald-700">₹{userCashback}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => toggleSaveCard(card)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                saved ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-blue-600' : ''}`} />
+              {saved ? 'Saved' : 'Save'}
+            </button>
+
+            <button
+              onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                inCompare ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              {inCompare ? 'Compared' : 'Compare'}
+            </button>
+
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="col-span-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-200 transition"
+              >
+                Full Details & Benefits
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="lg:col-span-8 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">{card.bankName}</p>
+              <h3 className="text-xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h3>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {card.categories.slice(0, 3).map((cat) => (
+                  <span key={cat} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    {cat.replace(' Credit Cards', '')}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-navy-900 px-4 py-2 text-center text-white">
+                <p className="text-xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] text-blue-200 mt-0.5">Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <p className="rounded-2xl bg-blue-50/70 border border-blue-100 px-3.5 py-2.5 text-xs sm:text-sm text-navy-900">
+              <strong className="text-blue-700">Why it fits: </strong>{card.whyRecommended}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Joining / Annual Fee</p>
+              <p className="font-bold text-navy-900 mt-0.5">{card.annualFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Age Requirement</p>
+              <p className="font-bold text-navy-900 mt-0.5">{minAge} – {maxAge} yrs</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Min Salary / Income</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.minSalaryText || card.eligibility || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">CIBIL & Docs</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.cibilRequirement || '750+ recommended'}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-xs space-y-1">
+            <p className="font-bold text-navy-900">Card Cashback & Rewards</p>
+            <p className="text-slate-600 leading-relaxed">{card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}</p>
+            <p className="text-[11px] text-slate-500 pt-1">
+              <strong>Documents:</strong> {card.documentsRequired || 'PAN Card, Aadhaar, Salary Slip / ITR'}
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setEligOpen(!eligOpen)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-100 transition"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                Check My Eligibility for {card.cardName}
+              </span>
+              {eligOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {eligOpen && (
+              <div className="border-t border-slate-200 bg-white p-3.5 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Your Age</label>
+                    <input
+                      type="number"
+                      min={18}
+                      max={80}
+                      value={age}
+                      onChange={(e) => { setAge(Number(e.target.value) || 18); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Monthly Salary (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={salary}
+                      onChange={(e) => { setSalary(Number(e.target.value) || 0); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEligChecked(true)}
+                    className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                  >
+                    Check Now
+                  </button>
+                </div>
+
+                {quickResult && (
+                  <div
+                    className={`flex items-start gap-2 rounded-xl p-2.5 text-xs font-medium ${
+                      quickResult.ok === 'yes'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : quickResult.ok === 'no'
+                        ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                        : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    }`}
+                  >
+                    {quickResult.ok === 'yes' ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{quickResult.msg}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="text-[11px]">Verified: {card.lastVerifiedDate}</span>
+            <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+              <a
+                href={card.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 rounded-xl bg-blue-50 px-3.5 py-2 font-semibold text-blue-700 hover:bg-blue-100 transition"
+              >
+                Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              {applyAffiliateUrl && (
+                <a
+                  href={applyAffiliateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleTrackApply}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 transition"
+                >
+                  Apply Now <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/HostPanelPage.tsx=====
+import React, { useState } from 'react';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { cardsAPI } from '../services/api';
+import { CreditCard, CardApplication } from '../types';
+import {
+  Lock, Save, CheckCircle2, IndianRupee, TrendingUp, ShoppingBag, Clock, Plus, Gift,
+} from 'lucide-react';
+
+export const HostPanelPage: React.FC = () => {
+  const [pin, setPin] = useState(sessionStorage.getItem('cardcompass_host_pin') || '');
+  const [unlocked, setUnlocked] = useState(false);
+  const [activeTab, setActiveTab] = useState<'purchases' | 'links'>('purchases');
+  const [cards, setCards] = useState<CreditCard[]>([]);
+  const [applications, setApplications] = useState<CardApplication[]>([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedBanner, setSavedBanner] = useState('');
+
+  // Manual purchase form
+  const [manualCardId, setManualCardId] = useState('');
+  const [manualLabel, setManualLabel] = useState('ProfitShare Confirmed Order');
+  const [manualStatus, setManualStatus] = useState<'Pending' | 'Purchased'>('Purchased');
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await cardsAPI.hostVerify(pin);
+      sessionStorage.setItem('cardcompass_host_pin', pin);
+      setCards(data.cards || []);
+      setApplications(data.applications || []);
+      if (data.cards?.length) setManualCardId(data.cards[0]._id);
+      setUnlocked(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Invalid Host PIN.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateLocalField = (cardId: string, field: 'totalCommission' | 'userCashbackAmount' | 'affiliateUrl', value: string) => {
+    setCards((prev) =>
+      prev.map((c) => {
+        if (c._id !== cardId) return c;
+        if (field === 'affiliateUrl') return { ...c, affiliateUrl: value };
+        return { ...c, [field]: Math.max(0, Number(value) || 0) };
+      })
+    );
+  };
+
+  const handleSaveCard = async (card: CreditCard) => {
+    setSavingId(card._id);
+    setSavedBanner('');
+    setError('');
+    try {
+      const { data } = await cardsAPI.hostUpdateCard(
+        card._id,
+        {
+          totalCommission: card.totalCommission ?? 0,
+          userCashbackAmount: card.userCashbackAmount ?? 0,
+          affiliateUrl: card.affiliateUrl || '',
+        },
+        pin
+      );
+      setCards((prev) => prev.map((c) => (c._id === card._id ? data.card : c)));
+      setSavedBanner(`Updated ProfitShare link & cashback for ${card.cardName}!`);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update card.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleStatusChange = async (appId: string, status: 'Pending' | 'Purchased' | 'Rejected') => {
+    setError('');
+    setSavedBanner('');
+    try {
+      const { data } = await cardsAPI.hostUpdateApplicationStatus(appId, status, pin);
+      setApplications((prev) => prev.map((a) => (a._id === appId ? data.application : a)));
+      setSavedBanner(`Status updated to ${status}.`);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update status.');
+    }
+  };
+
+  const handleAddManualPurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualCardId) return;
+    setError('');
+    setSavedBanner('');
+    try {
+      const { data } = await cardsAPI.hostAddManualPurchase(
+        { cardId: manualCardId, applicantLabel: manualLabel, status: manualStatus },
+        pin
+      );
+      setApplications((prev) => [data.application, ...prev]);
+      setSavedBanner(`Added ${manualStatus} record for ${data.application.cardName}.`);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Could not add record.');
+    }
+  };
+
+  // Real aggregated analytics
+  const purchasedApps = applications.filter((a) => a.status === 'Purchased');
+  const pendingApps = applications.filter((a) => a.status === 'Pending');
+  const confirmedHostProfit = purchasedApps.reduce((sum, a) => sum + (a.hostProfit || 0), 0);
+  const confirmedUserCashback = purchasedApps.reduce((sum, a) => sum + (a.userCashbackAmount || 0), 0);
+  const pendingHostProfit = pendingApps.reduce((sum, a) => sum + (a.hostProfit || 0), 0);
+
+  if (!unlocked) {
+    return (
+      <DashboardLayout>
+        <div className="mx-auto mt-10 w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-900 text-white">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-navy-900">Host ProfitShare Panel</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Track cards purchased, host profit, status, and manage ProfitShare Get Links & user cashback. (Default PIN: <strong>1234</strong>)
+          </p>
+
+          {error && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+
+          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
+            <input
+              type="password"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="Enter Host PIN (1234)"
+              className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-center text-sm tracking-widest focus:border-blue-500 focus:outline-none"
+              required
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 transition"
+            >
+              {loading ? 'Unlocking...' : 'Open Host Panel'}
+            </button>
+          </form>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold text-navy-900">Host ProfitShare Dashboard</h1>
+            <p className="text-xs text-slate-500">
+              Monitor purchased credit cards, application status, host profit, and edit ProfitShare Get Links & user cashback.
+            </p>
+          </div>
+          <div className="flex rounded-2xl bg-slate-200/70 p-1">
+            <button
+              onClick={() => setActiveTab('purchases')}
+              className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                activeTab === 'purchases' ? 'bg-white text-navy-900 shadow-xs' : 'text-slate-600 hover:text-navy-900'
+              }`}
+            >
+              Purchases & Status ({applications.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('links')}
+              className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                activeTab === 'links' ? 'bg-white text-navy-900 shadow-xs' : 'text-slate-600 hover:text-navy-900'
+              }`}
+            >
+              ProfitShare Links & Cashback ({cards.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Summary KPI Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ShoppingBag className="h-5 w-5" /></div>
+            <div>
+              <p className="text-xs text-slate-500">Cards Purchased</p>
+              <p className="text-2xl font-extrabold text-emerald-700">{purchasedApps.length}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><TrendingUp className="h-5 w-5" /></div>
+            <div>
+              <p className="text-xs text-slate-500">Confirmed Host Profit</p>
+              <p className="text-2xl font-extrabold text-indigo-700">₹{confirmedHostProfit.toLocaleString('en-IN')}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Clock className="h-5 w-5" /></div>
+            <div>
+              <p className="text-xs text-slate-500">Pending ({pendingApps.length})</p>
+              <p className="text-2xl font-extrabold text-amber-700">₹{pendingHostProfit.toLocaleString('en-IN')}</p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Gift className="h-5 w-5" /></div>
+            <div>
+              <p className="text-xs text-slate-500">User Cashback Paid</p>
+              <p className="text-2xl font-extrabold text-blue-700">₹{confirmedUserCashback.toLocaleString('en-IN')}</p>
+            </div>
+          </div>
+        </div>
+
+        {savedBanner && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+            <CheckCircle2 className="h-4 w-4" /> {savedBanner}
+          </div>
+        )}
+        {error && <div className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+
+        {activeTab === 'purchases' ? (
+          <div className="space-y-5">
+            {/* Quick Manual Purchase Entry */}
+            <form onSubmit={handleAddManualPurchase} className="rounded-2xl border border-slate-200 bg-white p-4 grid gap-3 sm:grid-cols-4 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Credit Card</label>
+                <select
+                  value={manualCardId}
+                  onChange={(e) => setManualCardId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                >
+                  {cards.map((c) => (
+                    <option key={c._id} value={c._id}>{c.cardName}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Customer / Reference</label>
+                <input
+                  type="text"
+                  value={manualLabel}
+                  onChange={(e) => setManualLabel(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status</label>
+                <select
+                  value={manualStatus}
+                  onChange={(e) => setManualStatus(e.target.value as any)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                >
+                  <option value="Purchased">Purchased</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Record
+              </button>
+            </form>
+
+            {/* Purchases & Status Table */}
+            {applications.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                No card clicks or purchases recorded yet. Clicking <strong>Apply Now</strong> on any card automatically records it here as <strong>Pending</strong>.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
+                    <tr>
+                      <th className="p-3.5">Credit Card</th>
+                      <th className="p-3.5">Reference & Date</th>
+                      <th className="p-3.5">ProfitShare Total</th>
+                      <th className="p-3.5">User Cashback</th>
+                      <th className="p-3.5">Host Profit</th>
+                      <th className="p-3.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {applications.map((app) => (
+                      <tr key={app._id} className="hover:bg-slate-50/70">
+                        <td className="p-3.5">
+                          <p className="font-bold text-navy-900">{app.cardName}</p>
+                          <p className="text-[11px] text-slate-500">{app.bankName} • {app.affiliateNetwork}</p>
+                        </td>
+                        <td className="p-3.5 text-slate-600">
+                          <p className="font-medium">{app.applicantLabel}</p>
+                          <p className="text-[11px] text-slate-400">{new Date(app.createdAt).toLocaleString()}</p>
+                        </td>
+                        <td className="p-3.5 font-semibold text-slate-700">₹{app.totalCommission}</td>
+                        <td className="p-3.5 font-semibold text-blue-700">₹{app.userCashbackAmount}</td>
+                        <td className="p-3.5 font-extrabold text-emerald-700">₹{app.hostProfit}</td>
+                        <td className="p-3.5">
+                          <select
+                            value={app.status}
+                            onChange={(e) => handleStatusChange(app._id, e.target.value as any)}
+                            className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold focus:outline-none ${
+                              app.status === 'Purchased'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : app.status === 'Rejected'
+                                ? 'border-rose-300 bg-rose-50 text-rose-700'
+                                : 'border-amber-300 bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="Purchased">Purchased</option>
+                            <option value="Rejected">Rejected</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900 flex items-center gap-2">
+              <IndianRupee className="h-4 w-4 text-blue-600 shrink-0" />
+              <span>Paste your <strong>ProfitShare Get Link URL</strong> for each card below and set your preferred User Cashback &amp; Host Profit split.</span>
+            </div>
+            {cards.map((card) => {
+              const total = card.totalCommission ?? 0;
+              const userCut = card.userCashbackAmount ?? 0;
+              const hostProfit = total - userCut;
+              return (
+                <div key={card._id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <div className="grid gap-4 lg:grid-cols-12 items-end">
+                    <div className="lg:col-span-3">
+                      <p className="text-[11px] font-bold uppercase text-blue-600">{card.bankName}</p>
+                      <p className="text-sm font-bold text-navy-900">{card.cardName}</p>
+                    </div>
+                    <div className="lg:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">ProfitShare Total (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={total}
+                        onChange={(e) => updateLocalField(card._id, 'totalCommission', e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                      />
+                    </div>
+                    <div className="lg:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">User Cashback (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={userCut}
+                        onChange={(e) => updateLocalField(card._id, 'userCashbackAmount', e.target.value)}
+                        className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-3 py-2 text-xs font-bold text-emerald-800"
+                      />
+                    </div>
+                    <div className="lg:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">Host Profit (₹)</label>
+                      <div className={`rounded-xl px-3 py-2 text-xs font-extrabold border ${hostProfit >= 0 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                        ₹{hostProfit}
+                      </div>
+                    </div>
+                    <div className="lg:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-500 mb-1">ProfitShare Get Link URL</label>
+                      <input
+                        type="text"
+                        value={card.affiliateUrl || ''}
+                        onChange={(e) => updateLocalField(card._id, 'affiliateUrl', e.target.value)}
+                        placeholder="Paste ProfitShare URL..."
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div className="lg:col-span-1">
+                      <button
+                        onClick={() => handleSaveCard(card)}
+                        disabled={savingId === card._id}
+                        className="w-full inline-flex items-center justify-center gap-1 rounded-xl bg-navy-900 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 transition"
+                      >
+                        <Save className="h-3.5 w-3.5" /> {savingId === card._id ? '...' : 'Save'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </DashboardLayout>
+  );
+};

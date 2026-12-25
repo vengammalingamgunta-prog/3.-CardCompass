@@ -1,0 +1,56 @@
+const mongoose = require('mongoose');
+
+const creditCardSchema = new mongoose.Schema(
+  {
+    slug: { type: String, required: true, unique: true },
+    bankName: { type: String, required: true, trim: true },
+    cardName: { type: String, required: true, trim: true },
+    categories: {
+      type: [String],
+      required: true,
+      enum: [
+        'Travel Credit Cards',
+        'Cashback Credit Cards',
+        'Rewards Credit Cards',
+        'Shopping Credit Cards',
+        'Fuel Credit Cards',
+        'Lifestyle Credit Cards',
+        'Dining Credit Cards',
+        'Lifetime Free Credit Cards',
+      ],
+    },
+    cardGradient: { type: String, default: 'from-blue-700 via-blue-800 to-slate-950' },
+    network: { type: String, default: 'Visa / Mastercard' },
+    joiningFee: { type: String, default: 'Not verified' },
+    annualFee: { type: String, default: 'Not verified' },
+    annualFeeNumeric: { type: Number, default: 0 },
+    feeWaiverCondition: { type: String, default: 'Not verified' },
+    rewardPoints: { type: String, default: 'Not verified' },
+    cashback: { type: String, default: 'Not verified' },
+    airportLoungeAccess: { type: String, default: 'Not verified' },
+    fuelSurchargeWaiver: { type: String, default: 'Not verified' },
+    shoppingOffers: { type: String, default: 'Not verified' },
+    travelBenefits: { type: String, default: 'Not verified' },
+    diningBenefits: { type: String, default: 'Not verified' },
+    forexMarkup: { type: String, default: 'Not verified' },
+    eligibility: { type: String, default: 'Not verified' },
+    minAge: { type: Number, default: 21 },
+    maxAge: { type: Number, default: 65 },
+    minSalaryText: { type: String, default: 'Not verified' },
+    minSalaryNumeric: { type: Number, default: 0 },
+    cibilRequirement: { type: String, default: '750+ recommended' },
+    documentsRequired: { type: String, default: 'PAN Card, Aadhaar, Salary Slip / ITR' },
+    totalCommission: { type: Number, default: 1500 },
+    userCashbackAmount: { type: Number, default: 400 },
+    affiliateUrl: { type: String, default: '' },
+    pros: { type: [String], default: [] },
+    cons: { type: [String], default: [] },
+    officialUrl: { type: String, required: true },
+    lastVerifiedDate: { type: String, default: '2026-12-22' },
+    isLifetimeFree: { type: Boolean, default: false },
+    hasLoungeAccess: { type: Boolean, default: false },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('CreditCard', creditCardSchema);

@@ -1,0 +1,492 @@
+=====FILE: backend/models/User.js=====
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const userSchema = new mongoose.Schema(
+  {
+    fullName: { type: String, required: [true, 'Full name is required'], trim: true, minlength: 2, maxlength: 80 },
+    email: { type: String, required: [true, 'Email is required'], unique: true, lowercase: true, trim: true, match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email address'] },
+    password: {
+      type: String,
+      required: function () { return this.authProvider === 'local'; },
+      minlength: 6,
+      select: false,
+    },
+    authProvider: { type: String, enum: ['local', 'google', 'github'], default: 'local' },
+    lastLoginAt: { type: Date, default: null },
+    preferences: {
+      preferredCategories: { type: [String], default: ['Travel', 'Cashback'] },
+      annualFeePreference: { type: String, enum: ['Lifetime Free', 'Below ₹1,000', '₹1,000–₹3,000', 'Above ₹3,000', 'Any'], default: 'Below ₹1,000' },
+      monthlySpendRange: { type: String, default: '₹20,000–₹50,000' },
+      travelFrequency: { type: String, enum: ['Rarely', 'Occasional', 'Frequent'], default: 'Occasional' },
+      shoppingPreference: { type: String, default: 'Online Shopping & Groceries' },
+      loungeAccessNeeded: { type: Boolean, default: true },
+    },
+    savedCards: [{ type: mongoose.Schema.Types.ObjectId, ref: 'CreditCard' }],
+    compareCards: [{ type: mongoose.Schema.Types.ObjectId, ref: 'CreditCard' }],
+    resetPasswordToken: String,
+    resetPasswordExpires: Date,
+  },
+  { timestamps: true }
+);
+
+userSchema.pre('save', async function (next) {
+  if (!this.password || !this.isModified('password')) return next();
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
+  next();
+});
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!this.password) return false;
+  return bcrypt.compare(candidatePassword, this.password);
+};
+
+module.exports = mongoose.model('User', userSchema);
+
+=====FILE: backend/controllers/authController.js=====
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const { validationResult } = require('express-validator');
+const User = require('../models/User');
+
+const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+
+const deriveNameFromEmail = (email = '') => {
+  const local = email.split('@')[0] || 'User';
+  const cleaned = local
+    .replace(/[0-9]+/g, ' ')
+    .split(/[._\-\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+  return cleaned.length >= 2 ? cleaned : local;
+};
+
+const formatUser = (user) => ({
+  id: user._id,
+  fullName: user.fullName,
+  email: user.email,
+  preferences: user.preferences,
+  savedCards: user.savedCards || [],
+  compareCards: user.compareCards || [],
+});
+
+exports.register = async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    const { fullName, email, password } = req.body;
+    const existing = await User.findOne({ email: email.toLowerCase() });
+    if (existing) return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+
+    const user = await User.create({ fullName, email, password, authProvider: 'local' });
+    const token = generateToken(user._id);
+    res.status(201).json({ success: true, token, user: formatUser(user) });
+  } catch (error) { next(error); }
+};
+
+exports.login = async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    const { email, password } = req.body;
+    const user = await User.findOne({ email: email.toLowerCase() })
+      .select('+password')
+      .populate('savedCards')
+      .populate('compareCards');
+    if (!user) return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    if (user.authProvider !== 'local' && !user.password) {
+      return res.status(401).json({ success: false, message: `This account uses ${user.authProvider} sign-in. Please continue with ${user.authProvider}.` });
+    }
+    if (!(await user.comparePassword(password))) return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+
+    user.lastLoginAt = new Date();
+    await user.save({ validateBeforeSave: false });
+
+    const token = generateToken(user._id);
+    res.json({ success: true, token, user: formatUser(user) });
+  } catch (error) { next(error); }
+};
+
+exports.oauthLogin = async (req, res, next) => {
+  try {
+    const { provider, email, fullName, password } = req.body;
+    if (!['google', 'github'].includes(provider)) {
+      return res.status(400).json({ success: false, message: 'Unsupported sign-in provider.' });
+    }
+    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Valid email is required.' });
+    }
+    if (password !== undefined && password.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
+    }
+
+    let user = await User.findOne({ email: email.toLowerCase() })
+      .select('+password')
+      .populate('savedCards')
+      .populate('compareCards');
+
+    if (!user) {
+      const derivedName = (fullName && fullName.trim().length >= 2) ? fullName.trim() : deriveNameFromEmail(email);
+      user = await User.create({
+        fullName: derivedName,
+        email: email.toLowerCase(),
+        password: password || undefined,
+        authProvider: provider,
+        lastLoginAt: new Date(),
+      });
+    } else {
+      if (password) {
+        if (user.password) {
+          const ok = await user.comparePassword(password);
+          if (!ok) return res.status(401).json({ success: false, message: 'Incorrect password for this email.' });
+        } else {
+          user.password = password;
+        }
+      }
+      user.lastLoginAt = new Date();
+      await user.save({ validateBeforeSave: false });
+    }
+
+    const token = generateToken(user._id);
+    res.json({ success: true, token, user: formatUser(user) });
+  } catch (error) { next(error); }
+};
+
+exports.getSuggestedAccounts = async (req, res, next) => {
+  try {
+    const { provider } = req.query;
+    const users = await User.find().select('fullName email authProvider lastLoginAt updatedAt').sort({ lastLoginAt: -1, updatedAt: -1 }).limit(12).lean();
+    const filtered = users.filter((u) => {
+      if (provider === 'google') return u.authProvider === 'google' || u.email.endsWith('@gmail.com');
+      if (provider === 'github') return u.authProvider === 'github' || u.email.includes('github');
+      return true;
+    });
+    res.json({
+      success: true,
+      accounts: filtered.slice(0, 6).map((u) => ({
+        provider: u.authProvider,
+        email: u.email,
+        fullName: u.fullName,
+      })),
+    });
+  } catch (error) { next(error); }
+};
+
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: 'Please provide your registered email.' });
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (user) {
+      const resetToken = crypto.randomBytes(20).toString('hex');
+      user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+      user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
+      await user.save({ validateBeforeSave: false });
+    }
+    res.json({ success: true, message: 'If an account with that email exists, password reset instructions have been prepared.' });
+  } catch (error) { next(error); }
+};
+
+=====FILE: backend/controllers/userController.js=====
+const User = require('../models/User');
+
+const formatUser = (user) => ({
+  id: user._id,
+  fullName: user.fullName,
+  email: user.email,
+  preferences: user.preferences,
+  savedCards: user.savedCards || [],
+  compareCards: user.compareCards || [],
+});
+
+exports.getProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id).populate('savedCards').populate('compareCards');
+    res.json({ success: true, user: formatUser(user) });
+  } catch (error) { next(error); }
+};
+
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const { fullName, preferences } = req.body;
+    const updates = {};
+    if (fullName && fullName.trim().length >= 2) updates.fullName = fullName.trim();
+    if (preferences && typeof preferences === 'object') updates.preferences = { ...req.user.preferences.toObject(), ...preferences };
+    const user = await User.findByIdAndUpdate(req.user._id, updates, { new: true, runValidators: true })
+      .populate('savedCards')
+      .populate('compareCards');
+    res.json({ success: true, user: formatUser(user) });
+  } catch (error) { next(error); }
+};
+
+exports.getSavedCards = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user._id).populate('savedCards');
+    res.json({ success: true, savedCards: user.savedCards || [] });
+  } catch (error) { next(error); }
+};
+
+exports.toggleSavedCard = async (req, res, next) => {
+  try {
+    const { cardId } = req.params;
+    const user = await User.findById(req.user._id);
+    const exists = user.savedCards.some((id) => id.toString() === cardId);
+    user.savedCards = exists ? user.savedCards.filter((id) => id.toString() !== cardId) : [...user.savedCards, cardId];
+    await user.save();
+    const populated = await User.findById(req.user._id).populate('savedCards');
+    res.json({ success: true, action: exists ? 'removed' : 'saved', savedCards: populated.savedCards });
+  } catch (error) { next(error); }
+};
+
+exports.updateCompareCards = async (req, res, next) => {
+  try {
+    const { cardIds } = req.body;
+    const cleanIds = Array.isArray(cardIds) ? cardIds.slice(0, 4) : [];
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { compareCards: cleanIds },
+      { new: true }
+    ).populate('compareCards');
+    res.json({ success: true, compareCards: user.compareCards || [] });
+  } catch (error) { next(error); }
+};
+
+=====FILE: backend/routes/userRoutes.js=====
+const express = require('express');
+const { protect } = require('../middleware/authMiddleware');
+const { getProfile, updateProfile, getSavedCards, toggleSavedCard, updateCompareCards } = require('../controllers/userController');
+const router = express.Router();
+
+router.use(protect);
+router.get('/profile', getProfile);
+router.put('/profile', updateProfile);
+router.get('/saved-cards', getSavedCards);
+router.post('/saved-cards/:cardId', toggleSavedCard);
+router.put('/compare-cards', updateCompareCards);
+module.exports = router;
+
+=====FILE: frontend/src/types/index.ts=====
+export type CardCategory =
+  | 'Travel Credit Cards'
+  | 'Cashback Credit Cards'
+  | 'Rewards Credit Cards'
+  | 'Shopping Credit Cards'
+  | 'Fuel Credit Cards'
+  | 'Lifestyle Credit Cards'
+  | 'Dining Credit Cards'
+  | 'Lifetime Free Credit Cards';
+
+export interface CreditCard {
+  _id: string;
+  slug: string;
+  bankName: string;
+  cardName: string;
+  categories: CardCategory[];
+  cardGradient: string;
+  network: string;
+  joiningFee: string;
+  annualFee: string;
+  annualFeeNumeric: number;
+  feeWaiverCondition: string;
+  rewardPoints: string;
+  cashback: string;
+  airportLoungeAccess: string;
+  fuelSurchargeWaiver: string;
+  shoppingOffers: string;
+  travelBenefits: string;
+  diningBenefits: string;
+  forexMarkup: string;
+  eligibility: string;
+  pros: string[];
+  cons: string[];
+  officialUrl: string;
+  lastVerifiedDate: string;
+  isLifetimeFree: boolean;
+  hasLoungeAccess: boolean;
+  matchScore?: number;
+  scoreBreakdown?: {
+    feeFit: number;
+    categoryFit: number;
+    loungeAndTravelFit: number;
+    cashbackAndShoppingFit: number;
+  };
+  scoreDisclaimer?: string;
+  whyRecommended?: string;
+}
+
+export interface UserPreferences {
+  preferredCategories: string[];
+  annualFeePreference: 'Lifetime Free' | 'Below ₹1,000' | '₹1,000–₹3,000' | 'Above ₹3,000' | 'Any';
+  monthlySpendRange: string;
+  travelFrequency: 'Rarely' | 'Occasional' | 'Frequent';
+  shoppingPreference: string;
+  loungeAccessNeeded: boolean;
+}
+
+export interface User {
+  id: string;
+  fullName: string;
+  email: string;
+  preferences: UserPreferences;
+  savedCards: CreditCard[];
+  compareCards?: CreditCard[];
+}
+
+export interface ResearchMetadata {
+  mode: 'live_ai_web_search' | 'demo_sample_data';
+  checkedDate: string;
+  sources: string[];
+  extractedPreferences?: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  _id?: string;
+  role: 'user' | 'assistant';
+  content: string;
+  followUpOptions?: string[];
+  recommendations?: CreditCard[];
+  researchMetadata?: ResearchMetadata;
+  createdAt?: string;
+}
+
+export interface Conversation {
+  _id: string;
+  title: string;
+  collectedPreferences: Record<string, unknown>;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+=====FILE: frontend/src/services/api.ts=====
+import axios from 'axios';
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.port === '5173' ? 'http://localhost:5000/api' : '/api');
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cardcompass_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const authAPI = {
+  register: (data: { fullName: string; email: string; password: string }) => api.post('/auth/register', data),
+  login: (data: { email: string; password: string }) => api.post('/auth/login', data),
+  oauth: (data: { provider: 'google' | 'github'; email: string; fullName?: string; password?: string }) => api.post('/auth/oauth', data),
+  getSuggestedAccounts: (provider: 'google' | 'github') => api.get('/auth/suggested-accounts', { params: { provider } }),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+};
+
+export const userAPI = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: Record<string, unknown>) => api.put('/users/profile', data),
+  getSavedCards: () => api.get('/users/saved-cards'),
+  toggleSaveCard: (cardId: string) => api.post(`/users/saved-cards/${cardId}`),
+  updateCompareCards: (cardIds: string[]) => api.put('/users/compare-cards', { cardIds }),
+};
+
+export const cardsAPI = {
+  getAll: (params?: { category?: string; search?: string; feeFilter?: string }) => api.get('/cards', { params }),
+  getRecommendations: (preferences: Record<string, unknown>, isAuthenticated: boolean) =>
+    api.post(isAuthenticated ? '/cards/recommendations' : '/cards/recommendations/public', { preferences }),
+  compare: (cardIds: string[], preferences?: Record<string, unknown>) => api.post('/cards/compare', { cardIds, preferences }),
+};
+
+export const aiAPI = {
+  chat: (message: string, conversationId?: string) => api.post('/ai/chat', { message, conversationId }),
+  finder: (query: string, followUpPreferences?: Record<string, unknown>) => api.post('/ai/finder', { query, followUpPreferences }),
+  getHistory: () => api.get('/ai/history'),
+  clearHistory: (conversationId: string) => api.delete(`/ai/history/${conversationId}`),
+};
+
+export const systemAPI = {
+  health: () => api.get('/health'),
+};
+
+export default api;
+
+=====FILE: frontend/src/context/AppContext.tsx=====
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { CreditCard } from '../types';
+import { useAuth } from './AuthContext';
+import { userAPI } from '../services/api';
+
+interface AppContextType {
+  compareList: CreditCard[];
+  addToCompare: (card: CreditCard) => void;
+  removeFromCompare: (cardId: string) => void;
+  setCompareCards: (cards: CreditCard[]) => void;
+  clearCompare: () => void;
+  latestRecommendations: CreditCard[];
+  setLatestRecommendations: (cards: CreditCard[]) => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, token } = useAuth();
+  const [compareList, setCompareList] = useState<CreditCard[]>([]);
+  const [latestRecommendations, setLatestRecommendations] = useState<CreditCard[]>([]);
+
+  // Restore saved comparison list from MongoDB whenever user signs in or reloads
+  useEffect(() => {
+    if (user?.compareCards) {
+      setCompareList(user.compareCards);
+    } else if (!user) {
+      setCompareList([]);
+    }
+  }, [user?.id]);
+
+  const syncCompareToDB = (nextList: CreditCard[]) => {
+    if (!token) return;
+    userAPI.updateCompareCards(nextList.map((c) => c._id)).catch(() => {});
+  };
+
+  const addToCompare = (card: CreditCard) => {
+    setCompareList((prev) => {
+      if (prev.some((c) => c._id === card._id)) return prev;
+      const next = prev.length >= 4 ? [...prev.slice(1), card] : [...prev, card];
+      syncCompareToDB(next);
+      return next;
+    });
+  };
+
+  const removeFromCompare = (cardId: string) => {
+    setCompareList((prev) => {
+      const next = prev.filter((c) => c._id !== cardId);
+      syncCompareToDB(next);
+      return next;
+    });
+  };
+
+  const setCompareCards = (cards: CreditCard[]) => {
+    const next = cards.slice(0, 4);
+    setCompareList(next);
+    syncCompareToDB(next);
+  };
+
+  const clearCompare = () => {
+    setCompareList([]);
+    syncCompareToDB([]);
+  };
+
+  return (
+    <AppContext.Provider value={{ compareList, addToCompare, removeFromCompare, setCompareCards, clearCompare, latestRecommendations, setLatestRecommendations }}>
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+};

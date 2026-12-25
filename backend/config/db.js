@@ -1,0 +1,62 @@
+const mongoose = require('mongoose');
+const CreditCard = require('../models/CreditCard');
+const seedCards = require('../data/seedCards');
+
+const CARD_META_BY_SLUG = {
+  'sbi-cashback-card': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1800, userCashbackAmount: 500, affiliateUrl: 'https://bitli.in/qJYtlXw' },
+  'hdfc-millennia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (check HDFC Bank)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/nb8lqjI' },
+  'hsbc-live-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Salaried in select cities (Not verified exact)', minSalaryNumeric: 0, totalCommission: 3000, userCashbackAmount: 800, affiliateUrl: 'https://bitli.in/gd8cahh' },
+  'federal-scapia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (digital check)', minSalaryNumeric: 0, totalCommission: 770, userCashbackAmount: 200, affiliateUrl: 'https://linkzip.in/efk86q' },
+  'indusind-tiger': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check IndusInd)', minSalaryNumeric: 0, totalCommission: 1600, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/2W3JGba' },
+  'hdfc-regalia-gold': { minAge: 21, maxAge: 60, minSalaryText: 'Mid-to-high income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 2000, userCashbackAmount: 500, affiliateUrl: 'https://bitli.in/sFMo6la' },
+  'bpcl-sbi-octane': { minAge: 21, maxAge: 70, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/cu7FtQw' },
+  'hdfc-pixel-play': { minAge: 21, maxAge: 60, minSalaryText: '₹25,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 25000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/8Aq5txz' },
+  'hdfc-upi-rupay': { minAge: 21, maxAge: 65, minSalaryText: 'Existing HDFC Credit Cardholder', minSalaryNumeric: 0, totalCommission: 1000, userCashbackAmount: 250, affiliateUrl: 'https://bitli.in/Ug2j2tp' },
+  'idfc-first-power': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/SbafXXK' },
+  'idfc-first-power-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/zCfxn9m' },
+  'idfc-first-millennia': { minAge: 21, maxAge: 65, minSalaryText: '₹25,000+/mo', minSalaryNumeric: 25000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/gi8Dc1U' },
+  'hdfc-shoppers-stop': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 20000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/Oa71PJR' },
+  'bpcl-sbi-card': { minAge: 21, maxAge: 70, minSalaryText: 'Salaried / Self-Employed (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/qrs9HoS' },
+  'sbi-flipkart': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1400, userCashbackAmount: 350, affiliateUrl: 'https://bitli.in/AJX5Ti8' },
+  'hdfc-swiggy-ornge': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried)', minSalaryNumeric: 20000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/dqPzFMB' },
+};
+
+const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(process.env.MONGO_URI);
+    console.log('MongoDB Connected: ' + conn.connection.host);
+
+    await CreditCard.deleteMany({ slug: { $in: ['axis-atlas', 'amazon-pay-icici', 'hdfc-infinia-metal'] } });
+
+    for (const sc of seedCards) {
+      const meta = CARD_META_BY_SLUG[sc.slug] || {};
+      const existing = await CreditCard.findOne({ slug: sc.slug });
+      if (!existing) {
+        await CreditCard.create({ ...sc, ...meta });
+      } else {
+        const updates = {};
+        if (sc.slug === 'federal-scapia' && (!existing.affiliateUrl || existing.affiliateUrl.includes('bitli.in/go2KwpY'))) {
+          updates.affiliateUrl = 'https://linkzip.in/efk86q';
+        } else if (!existing.affiliateUrl && meta.affiliateUrl) {
+          updates.affiliateUrl = meta.affiliateUrl;
+        }
+        if (existing.minAge === undefined) updates.minAge = meta.minAge ?? 21;
+        if (existing.maxAge === undefined) updates.maxAge = meta.maxAge ?? 65;
+        if (!existing.minSalaryText) updates.minSalaryText = meta.minSalaryText || 'Not verified';
+        if (existing.minSalaryNumeric === undefined) updates.minSalaryNumeric = meta.minSalaryNumeric ?? 0;
+        if (!existing.cibilRequirement) updates.cibilRequirement = '750+ recommended';
+        if (!existing.documentsRequired) updates.documentsRequired = 'PAN Card, Aadhaar, Salary Slip / ITR';
+        if (existing.totalCommission === undefined) updates.totalCommission = meta.totalCommission ?? 1500;
+        if (existing.userCashbackAmount === undefined) updates.userCashbackAmount = meta.userCashbackAmount ?? 400;
+        if (Object.keys(updates).length > 0) {
+          await CreditCard.updateOne({ _id: existing._id }, { $set: updates });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('MongoDB Connection Error: ' + error.message);
+    process.exit(1);
+  }
+};
+
+module.exports = connectDB;

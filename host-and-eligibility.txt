@@ -1,0 +1,1180 @@
+=====FILE: backend/models/CreditCard.js=====
+const mongoose = require('mongoose');
+
+const creditCardSchema = new mongoose.Schema(
+  {
+    slug: { type: String, required: true, unique: true },
+    bankName: { type: String, required: true, trim: true },
+    cardName: { type: String, required: true, trim: true },
+    categories: {
+      type: [String],
+      required: true,
+      enum: [
+        'Travel Credit Cards',
+        'Cashback Credit Cards',
+        'Rewards Credit Cards',
+        'Shopping Credit Cards',
+        'Fuel Credit Cards',
+        'Lifestyle Credit Cards',
+        'Dining Credit Cards',
+        'Lifetime Free Credit Cards',
+      ],
+    },
+    cardGradient: { type: String, default: 'from-blue-700 via-blue-800 to-slate-950' },
+    network: { type: String, default: 'Visa / Mastercard' },
+    joiningFee: { type: String, default: 'Not verified' },
+    annualFee: { type: String, default: 'Not verified' },
+    annualFeeNumeric: { type: Number, default: 0 },
+    feeWaiverCondition: { type: String, default: 'Not verified' },
+    rewardPoints: { type: String, default: 'Not verified' },
+    cashback: { type: String, default: 'Not verified' },
+    airportLoungeAccess: { type: String, default: 'Not verified' },
+    fuelSurchargeWaiver: { type: String, default: 'Not verified' },
+    shoppingOffers: { type: String, default: 'Not verified' },
+    travelBenefits: { type: String, default: 'Not verified' },
+    diningBenefits: { type: String, default: 'Not verified' },
+    forexMarkup: { type: String, default: 'Not verified' },
+    eligibility: { type: String, default: 'Not verified' },
+    minAge: { type: Number, default: 21 },
+    maxAge: { type: Number, default: 65 },
+    minSalaryText: { type: String, default: 'Not verified' },
+    minSalaryNumeric: { type: Number, default: 0 },
+    cibilRequirement: { type: String, default: '750+ recommended' },
+    documentsRequired: { type: String, default: 'PAN Card, Aadhaar, Salary Slip / ITR' },
+    totalCommission: { type: Number, default: 1500 },
+    userCashbackAmount: { type: Number, default: 400 },
+    affiliateUrl: { type: String, default: '' },
+    pros: { type: [String], default: [] },
+    cons: { type: [String], default: [] },
+    officialUrl: { type: String, required: true },
+    lastVerifiedDate: { type: String, default: '2026-12-22' },
+    isLifetimeFree: { type: Boolean, default: false },
+    hasLoungeAccess: { type: Boolean, default: false },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('CreditCard', creditCardSchema);
+
+=====FILE: backend/config/db.js=====
+const mongoose = require('mongoose');
+const CreditCard = require('../models/CreditCard');
+const seedCards = require('../data/seedCards');
+
+const CARD_META_BY_SLUG = {
+  'sbi-cashback-card': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1800, userCashbackAmount: 500, affiliateUrl: 'https://bitli.in/qJYtlXw' },
+  'hdfc-millennia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (check HDFC Bank)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/nb8lqjI' },
+  'hsbc-live-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Salaried in select cities (Not verified exact)', minSalaryNumeric: 0, totalCommission: 3000, userCashbackAmount: 800, affiliateUrl: 'https://bitli.in/gd8cahh' },
+  'federal-scapia': { minAge: 21, maxAge: 60, minSalaryText: 'Not verified (digital check)', minSalaryNumeric: 0, totalCommission: 770, userCashbackAmount: 200, affiliateUrl: 'https://bitli.in/go2KwpY' },
+  'indusind-tiger': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check IndusInd)', minSalaryNumeric: 0, totalCommission: 1600, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/2W3JGba' },
+  'hdfc-regalia-gold': { minAge: 21, maxAge: 60, minSalaryText: 'Mid-to-high income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 2000, userCashbackAmount: 500, affiliateUrl: 'https://bitli.in/sFMo6la' },
+  'bpcl-sbi-octane': { minAge: 21, maxAge: 70, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/cu7FtQw' },
+  'hdfc-pixel-play': { minAge: 21, maxAge: 60, minSalaryText: '₹25,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 25000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/8Aq5txz' },
+  'hdfc-upi-rupay': { minAge: 21, maxAge: 65, minSalaryText: 'Existing HDFC Credit Cardholder', minSalaryNumeric: 0, totalCommission: 1000, userCashbackAmount: 250, affiliateUrl: 'https://bitli.in/Ug2j2tp' },
+  'idfc-first-power': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/SbafXXK' },
+  'idfc-first-power-plus': { minAge: 21, maxAge: 65, minSalaryText: 'Stable income (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/zCfxn9m' },
+  'idfc-first-millennia': { minAge: 21, maxAge: 65, minSalaryText: '₹25,000+/mo', minSalaryNumeric: 25000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/gi8Dc1U' },
+  'hdfc-shoppers-stop': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried) or ITR > ₹6L', minSalaryNumeric: 20000, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/Oa71PJR' },
+  'bpcl-sbi-card': { minAge: 21, maxAge: 70, minSalaryText: 'Salaried / Self-Employed (Not verified exact)', minSalaryNumeric: 0, totalCommission: 1200, userCashbackAmount: 300, affiliateUrl: 'https://bitli.in/qrs9HoS' },
+  'sbi-flipkart': { minAge: 21, maxAge: 65, minSalaryText: 'Not verified (check SBI Card)', minSalaryNumeric: 0, totalCommission: 1400, userCashbackAmount: 350, affiliateUrl: 'https://bitli.in/AJX5Ti8' },
+  'hdfc-swiggy-ornge': { minAge: 21, maxAge: 60, minSalaryText: '₹20,000+/mo (Salaried)', minSalaryNumeric: 20000, totalCommission: 1500, userCashbackAmount: 400, affiliateUrl: 'https://bitli.in/dqPzFMB' },
+};
+
+const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(process.env.MONGO_URI);
+    console.log('MongoDB Connected: ' + conn.connection.host);
+
+    await CreditCard.deleteMany({ slug: { $in: ['axis-atlas', 'amazon-pay-icici', 'hdfc-infinia-metal'] } });
+
+    for (const sc of seedCards) {
+      const meta = CARD_META_BY_SLUG[sc.slug] || {};
+      const existing = await CreditCard.findOne({ slug: sc.slug });
+      if (!existing) {
+        await CreditCard.create({ ...sc, ...meta });
+      } else {
+        const updates = {};
+        if (!existing.affiliateUrl && meta.affiliateUrl) updates.affiliateUrl = meta.affiliateUrl;
+        if (existing.minAge === undefined) updates.minAge = meta.minAge ?? 21;
+        if (existing.maxAge === undefined) updates.maxAge = meta.maxAge ?? 65;
+        if (!existing.minSalaryText) updates.minSalaryText = meta.minSalaryText || 'Not verified';
+        if (existing.minSalaryNumeric === undefined) updates.minSalaryNumeric = meta.minSalaryNumeric ?? 0;
+        if (!existing.cibilRequirement) updates.cibilRequirement = '750+ recommended';
+        if (!existing.documentsRequired) updates.documentsRequired = 'PAN Card, Aadhaar, Salary Slip / ITR';
+        if (existing.totalCommission === undefined) updates.totalCommission = meta.totalCommission ?? 1500;
+        if (existing.userCashbackAmount === undefined) updates.userCashbackAmount = meta.userCashbackAmount ?? 400;
+        if (Object.keys(updates).length > 0) {
+          await CreditCard.updateOne({ _id: existing._id }, { $set: updates });
+        }
+      }
+    }
+  } catch (error) {
+    console.error('MongoDB Connection Error: ' + error.message);
+    process.exit(1);
+  }
+};
+
+module.exports = connectDB;
+
+=====FILE: backend/controllers/cardController.js=====
+const CreditCard = require('../models/CreditCard');
+const { scoreCardForPreferences } = require('../utils/scoringEngine');
+
+const sanitizeForPublicUser = (card) => {
+  const { totalCommission, ...publicCard } = card;
+  return publicCard;
+};
+
+const getHostPin = () => process.env.HOST_PIN || '1234';
+
+exports.getAllCards = async (req, res, next) => {
+  try {
+    const { category, search, feeFilter } = req.query;
+    const query = {};
+    if (category && category !== 'All') query.categories = category;
+    if (feeFilter === 'Lifetime Free') query.isLifetimeFree = true;
+    else if (feeFilter === 'Below ₹1,000') query.annualFeeNumeric = { $lte: 1000 };
+    else if (feeFilter === '₹1,000–₹3,000') query.annualFeeNumeric = { $gte: 1000, $lte: 3000 };
+    else if (feeFilter === 'Above ₹3,000') query.annualFeeNumeric = { $gt: 3000 };
+
+    let cards = await CreditCard.find(query).lean();
+    if (search) {
+      const q = search.toLowerCase();
+      cards = cards.filter(
+        (c) =>
+          c.cardName.toLowerCase().includes(q) ||
+          c.bankName.toLowerCase().includes(q) ||
+          c.cashback.toLowerCase().includes(q) ||
+          c.travelBenefits.toLowerCase().includes(q) ||
+          c.categories.some((cat) => cat.toLowerCase().includes(q))
+      );
+    }
+    res.json({ success: true, count: cards.length, cards: cards.map(sanitizeForPublicUser) });
+  } catch (error) { next(error); }
+};
+
+exports.getRecommendations = async (req, res, next) => {
+  try {
+    const prefs = req.body.preferences || req.user?.preferences || {};
+    const cards = await CreditCard.find().lean();
+    const ranked = cards
+      .map((card) => ({
+        ...sanitizeForPublicUser(card),
+        ...scoreCardForPreferences(card, {
+          annualFeePreference: prefs.annualFeePreference,
+          categories: prefs.preferredCategories || prefs.categories || [],
+          needsLoungeAccess: prefs.loungeAccessNeeded ?? prefs.needsLoungeAccess,
+          rawQuery: prefs.rawQuery || prefs.shoppingPreference || '',
+        }),
+      }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    res.json({ success: true, checkedDate: new Date().toISOString().split('T')[0], recommendations: ranked });
+  } catch (error) { next(error); }
+};
+
+exports.compareCards = async (req, res, next) => {
+  try {
+    const { cardIds, preferences = {} } = req.body;
+    if (!Array.isArray(cardIds) || cardIds.length < 2) {
+      return res.status(400).json({ success: false, message: 'Select at least 2 credit cards to compare.' });
+    }
+    const cards = await CreditCard.find({ _id: { $in: cardIds } }).lean();
+    const scored = cards
+      .map((c) => ({ ...sanitizeForPublicUser(c), ...scoreCardForPreferences(c, preferences) }))
+      .sort((a, b) => b.matchScore - a.matchScore);
+    const winner = scored[0];
+    res.json({
+      success: true,
+      cards: scored,
+      bestMatchId: winner?._id,
+      comparisonSummary: winner
+        ? `${winner.cardName} (${winner.matchScore}% match) aligns best with your stated requirements: ${winner.whyRecommended}`
+        : 'Comparison complete.',
+    });
+  } catch (error) { next(error); }
+};
+
+exports.hostVerifyAndList = async (req, res, next) => {
+  try {
+    const { pin } = req.body;
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Invalid Host PIN.' });
+    }
+    const cards = await CreditCard.find().sort({ bankName: 1, cardName: 1 }).lean();
+    res.json({ success: true, cards });
+  } catch (error) { next(error); }
+};
+
+exports.hostUpdateCard = async (req, res, next) => {
+  try {
+    const pin = req.headers['x-host-pin'];
+    if (String(pin || '') !== getHostPin()) {
+      return res.status(401).json({ success: false, message: 'Unauthorized: Invalid Host PIN.' });
+    }
+    const { cardId } = req.params;
+    const { totalCommission, userCashbackAmount, affiliateUrl } = req.body;
+
+    const updates = {};
+    if (totalCommission !== undefined) updates.totalCommission = Math.max(0, Number(totalCommission) || 0);
+    if (userCashbackAmount !== undefined) updates.userCashbackAmount = Math.max(0, Number(userCashbackAmount) || 0);
+    if (typeof affiliateUrl === 'string') updates.affiliateUrl = affiliateUrl.trim();
+
+    const updated = await CreditCard.findByIdAndUpdate(cardId, { $set: updates }, { new: true }).lean();
+    if (!updated) return res.status(404).json({ success: false, message: 'Card not found.' });
+    res.json({ success: true, card: updated });
+  } catch (error) { next(error); }
+};
+
+=====FILE: backend/routes/cardRoutes.js=====
+const express = require('express');
+const { getAllCards, getRecommendations, compareCards, hostVerifyAndList, hostUpdateCard } = require('../controllers/cardController');
+const { protect } = require('../middleware/authMiddleware');
+const router = express.Router();
+
+router.get('/', getAllCards);
+router.post('/recommendations', protect, getRecommendations);
+router.post('/recommendations/public', getRecommendations);
+router.post('/compare', compareCards);
+
+// Host Cashback & Profit Management Endpoints
+router.post('/host/verify', hostVerifyAndList);
+router.put('/host/:cardId', hostUpdateCard);
+
+module.exports = router;
+
+=====FILE: frontend/src/types/index.ts=====
+export type CardCategory =
+  | 'Travel Credit Cards'
+  | 'Cashback Credit Cards'
+  | 'Rewards Credit Cards'
+  | 'Shopping Credit Cards'
+  | 'Fuel Credit Cards'
+  | 'Lifestyle Credit Cards'
+  | 'Dining Credit Cards'
+  | 'Lifetime Free Credit Cards';
+
+export interface CreditCard {
+  _id: string;
+  slug: string;
+  bankName: string;
+  cardName: string;
+  categories: CardCategory[];
+  cardGradient: string;
+  network: string;
+  joiningFee: string;
+  annualFee: string;
+  annualFeeNumeric: number;
+  feeWaiverCondition: string;
+  rewardPoints: string;
+  cashback: string;
+  airportLoungeAccess: string;
+  fuelSurchargeWaiver: string;
+  shoppingOffers: string;
+  travelBenefits: string;
+  diningBenefits: string;
+  forexMarkup: string;
+  eligibility: string;
+  minAge?: number;
+  maxAge?: number;
+  minSalaryText?: string;
+  minSalaryNumeric?: number;
+  cibilRequirement?: string;
+  documentsRequired?: string;
+  userCashbackAmount?: number;
+  totalCommission?: number;
+  affiliateUrl?: string;
+  pros: string[];
+  cons: string[];
+  officialUrl: string;
+  lastVerifiedDate: string;
+  isLifetimeFree: boolean;
+  hasLoungeAccess: boolean;
+  matchScore?: number;
+  scoreBreakdown?: {
+    feeFit: number;
+    categoryFit: number;
+    loungeAndTravelFit: number;
+    cashbackAndShoppingFit: number;
+  };
+  scoreDisclaimer?: string;
+  whyRecommended?: string;
+}
+
+export interface UserPreferences {
+  preferredCategories: string[];
+  annualFeePreference: 'Lifetime Free' | 'Below ₹1,000' | '₹1,000–₹3,000' | 'Above ₹3,000' | 'Any';
+  monthlySpendRange: string;
+  travelFrequency: 'Rarely' | 'Occasional' | 'Frequent';
+  shoppingPreference: string;
+  loungeAccessNeeded: boolean;
+}
+
+export interface User {
+  id: string;
+  fullName: string;
+  email: string;
+  preferences: UserPreferences;
+  savedCards: CreditCard[];
+  compareCards?: CreditCard[];
+}
+
+export interface ResearchMetadata {
+  mode: 'live_ai_web_search' | 'demo_sample_data';
+  checkedDate: string;
+  sources: string[];
+  extractedPreferences?: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  _id?: string;
+  role: 'user' | 'assistant';
+  content: string;
+  followUpOptions?: string[];
+  recommendations?: CreditCard[];
+  researchMetadata?: ResearchMetadata;
+  createdAt?: string;
+}
+
+export interface Conversation {
+  _id: string;
+  title: string;
+  collectedPreferences: Record<string, unknown>;
+  messages: ChatMessage[];
+  updatedAt: string;
+}
+
+=====FILE: frontend/src/services/api.ts=====
+import axios from 'axios';
+
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.port === '5173' ? 'http://localhost:5000/api' : '/api');
+
+const api = axios.create({
+  baseURL: API_BASE,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('cardcompass_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const authAPI = {
+  autoSession: () => api.post('/auth/auto-session'),
+};
+
+export const userAPI = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: Record<string, unknown>) => api.put('/users/profile', data),
+  getSavedCards: () => api.get('/users/saved-cards'),
+  toggleSaveCard: (cardId: string) => api.post(`/users/saved-cards/${cardId}`),
+  updateCompareCards: (cardIds: string[]) => api.put('/users/compare-cards', { cardIds }),
+};
+
+export const cardsAPI = {
+  getAll: (params?: { category?: string; search?: string; feeFilter?: string }) => api.get('/cards', { params }),
+  getRecommendations: (preferences: Record<string, unknown>, isAuthenticated: boolean) =>
+    api.post(isAuthenticated ? '/cards/recommendations' : '/cards/recommendations/public', { preferences }),
+  compare: (cardIds: string[], preferences?: object) => api.post('/cards/compare', { cardIds, preferences }),
+  hostVerify: (pin: string) => api.post('/cards/host/verify', { pin }),
+  hostUpdateCard: (cardId: string, data: { totalCommission: number; userCashbackAmount: number; affiliateUrl: string }, pin: string) =>
+    api.put(`/cards/host/${cardId}`, data, { headers: { 'x-host-pin': pin } }),
+};
+
+export const aiAPI = {
+  chat: (message: string, conversationId?: string) => api.post('/ai/chat', { message, conversationId }),
+  finder: (query: string, followUpPreferences?: Record<string, unknown>) => api.post('/ai/finder', { query, followUpPreferences }),
+  getHistory: () => api.get('/ai/history'),
+  clearHistory: (conversationId: string) => api.delete(`/ai/history/${conversationId}`),
+};
+
+export const systemAPI = {
+  health: () => api.get('/health'),
+};
+
+export default api;
+
+=====FILE: frontend/src/components/RecommendationCard.tsx=====
+import React, { useState } from 'react';
+import { CreditCard } from '../types';
+import { CreditCardVisual } from './CreditCardVisual';
+import {
+  Bookmark,
+  GitCompare,
+  ExternalLink,
+  ArrowUpRight,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ShieldCheck,
+  Gift,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+
+const FALLBACK_AFFILIATE_LINKS: Record<string, string> = {
+  'hdfc-regalia-gold': 'https://bitli.in/sFMo6la',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+  'hdfc-shoppers-stop': 'https://bitli.in/Oa71PJR',
+  'bpcl-sbi-card': 'https://bitli.in/qrs9HoS',
+  'sbi-flipkart': 'https://bitli.in/AJX5Ti8',
+  'hdfc-swiggy-ornge': 'https://bitli.in/dqPzFMB',
+  'sbi-cashback-card': 'https://bitli.in/qJYtlXw',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'federal-scapia': 'https://bitli.in/go2KwpY',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
+  'indusind-tiger': 'https://bitli.in/2W3JGba',
+};
+
+export const RecommendationCard: React.FC<{
+  card: CreditCard;
+  rank?: number;
+  onViewDetails?: (card: CreditCard) => void;
+}> = ({ card, rank, onViewDetails }) => {
+  const { isCardSaved, toggleSaveCard } = useAuth();
+  const { compareList, addToCompare, removeFromCompare } = useApp();
+  const saved = isCardSaved(card._id);
+  const inCompare = compareList.some((c) => c._id === card._id);
+
+  // Per-card quick eligibility checker state
+  const [eligOpen, setEligOpen] = useState(false);
+  const [age, setAge] = useState(24);
+  const [salary, setSalary] = useState(30000);
+  const [eligChecked, setEligChecked] = useState(false);
+
+  const applyAffiliateUrl = card.affiliateUrl || FALLBACK_AFFILIATE_LINKS[card.slug] || null;
+  const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+
+  const minAge = card.minAge ?? 21;
+  const maxAge = card.maxAge ?? 65;
+  const minSal = card.minSalaryNumeric ?? 0;
+
+  const evaluateQuickEligibility = () => {
+    if (age < minAge || age > maxAge) {
+      return { ok: 'no', msg: `Requires age between ${minAge} and ${maxAge} years.` };
+    }
+    if (card.slug === 'hdfc-upi-rupay') {
+      return { ok: 'verify', msg: 'Available only for existing HDFC Bank credit cardholders.' };
+    }
+    if (minSal > 0) {
+      if (salary >= minSal) {
+        return { ok: 'yes', msg: `You meet the age (${minAge}–${maxAge}) and ₹${minSal.toLocaleString('en-IN')}+ monthly salary criteria!` };
+      }
+      return { ok: 'no', msg: `Requires ₹${minSal.toLocaleString('en-IN')}+ monthly salary.` };
+    }
+    return {
+      ok: 'verify',
+      msg: `Age (${minAge}–${maxAge}) looks good! Exact salary requirement is not published — verify on official bank page.`,
+    };
+  };
+
+  const quickResult = eligChecked ? evaluateQuickEligibility() : null;
+
+  return (
+    <div
+      className={`rounded-3xl border bg-white p-5 sm:p-6 transition-all duration-200 hover:shadow-md ${
+        rank === 1 ? 'border-blue-300 shadow-sm ring-1 ring-blue-100' : 'border-slate-200'
+      }`}
+    >
+      <div className="grid gap-6 lg:grid-cols-12 items-start">
+        {/* Left: Card Visual + User Cashback Pill + Actions */}
+        <div className="lg:col-span-4 space-y-3.5">
+          {rank === 1 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-[11px] font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5" /> #1 Best Match
+            </span>
+          )}
+
+          <CreditCardVisual card={card} />
+
+          {/* Clear User Cashback Highlight */}
+          {userCashback > 0 && (
+            <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-emerald-900">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                <Gift className="h-4 w-4 text-emerald-600 shrink-0" />
+                User Cashback Bonus
+              </span>
+              <span className="text-sm font-extrabold text-emerald-700">₹{userCashback}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => toggleSaveCard(card)}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                saved ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-blue-600' : ''}`} />
+              {saved ? 'Saved' : 'Save'}
+            </button>
+
+            <button
+              onClick={() => (inCompare ? removeFromCompare(card._id) : addToCompare(card))}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border transition ${
+                inCompare ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <GitCompare className="h-3.5 w-3.5" />
+              {inCompare ? 'Compared' : 'Compare'}
+            </button>
+
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="col-span-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-navy-900 hover:bg-slate-200 transition"
+              >
+                Full Details & Benefits
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Clean Structured Card Info */}
+        <div className="lg:col-span-8 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-600">{card.bankName}</p>
+              <h3 className="text-xl font-extrabold text-navy-900 mt-0.5">{card.cardName}</h3>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {card.categories.slice(0, 3).map((cat) => (
+                  <span key={cat} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                    {cat.replace(' Credit Cards', '')}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {typeof card.matchScore === 'number' && (
+              <div className="rounded-2xl bg-navy-900 px-4 py-2 text-center text-white">
+                <p className="text-xl font-extrabold leading-none">{card.matchScore}%</p>
+                <p className="text-[10px] text-blue-200 mt-0.5">Match</p>
+              </div>
+            )}
+          </div>
+
+          {card.whyRecommended && (
+            <p className="rounded-2xl bg-blue-50/70 border border-blue-100 px-3.5 py-2.5 text-xs sm:text-sm text-navy-900">
+              <strong className="text-blue-700">Why it fits: </strong>{card.whyRecommended}
+            </p>
+          )}
+
+          {/* Clean 4-Metric Grid (Fees + Eligibility Criteria) */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Joining / Annual Fee</p>
+              <p className="font-bold text-navy-900 mt-0.5">{card.annualFee || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Age Requirement</p>
+              <p className="font-bold text-navy-900 mt-0.5">{minAge} – {maxAge} yrs</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">Min Salary / Income</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.minSalaryText || card.eligibility || 'Not verified'}</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100">
+              <p className="text-[11px] text-slate-500">CIBIL & Docs</p>
+              <p className="font-semibold text-navy-900 mt-0.5 line-clamp-2">{card.cibilRequirement || '750+ recommended'}</p>
+            </div>
+          </div>
+
+          {/* Rewards & Cashback Summary */}
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-3.5 text-xs space-y-1">
+            <p className="font-bold text-navy-900">Card Cashback & Rewards</p>
+            <p className="text-slate-600 leading-relaxed">{card.cashback !== 'Not verified' ? card.cashback : card.rewardPoints}</p>
+            <p className="text-[11px] text-slate-500 pt-1">
+              <strong>Documents:</strong> {card.documentsRequired || 'PAN Card, Aadhaar, Salary Slip / ITR'}
+            </p>
+          </div>
+
+          {/* Inline Per-Card Eligibility Checker */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setEligOpen(!eligOpen)}
+              className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-bold text-navy-900 hover:bg-slate-100 transition"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                Check My Eligibility for {card.cardName}
+              </span>
+              {eligOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+
+            {eligOpen && (
+              <div className="border-t border-slate-200 bg-white p-3.5 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end text-xs">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Your Age</label>
+                    <input
+                      type="number"
+                      min={18}
+                      max={80}
+                      value={age}
+                      onChange={(e) => { setAge(Number(e.target.value) || 18); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Monthly Salary (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={salary}
+                      onChange={(e) => { setSalary(Number(e.target.value) || 0); setEligChecked(false); }}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEligChecked(true)}
+                    className="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+                  >
+                    Check Now
+                  </button>
+                </div>
+
+                {quickResult && (
+                  <div
+                    className={`flex items-start gap-2 rounded-xl p-2.5 text-xs font-medium ${
+                      quickResult.ok === 'yes'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : quickResult.ok === 'no'
+                        ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                        : 'bg-blue-50 text-blue-800 border border-blue-200'
+                    }`}
+                  >
+                    {quickResult.ok === 'yes' ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{quickResult.msg}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Action Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span className="text-[11px]">Verified: {card.lastVerifiedDate}</span>
+            <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+              <a
+                href={card.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 rounded-xl bg-blue-50 px-3.5 py-2 font-semibold text-blue-700 hover:bg-blue-100 transition"
+              >
+                Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              {applyAffiliateUrl && (
+                <a
+                  href={applyAffiliateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 transition"
+                >
+                  Apply Now <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+=====FILE: frontend/src/pages/HostPanelPage.tsx=====
+import React, { useState } from 'react';
+import { DashboardLayout } from '../components/DashboardLayout';
+import { cardsAPI } from '../services/api';
+import { CreditCard } from '../types';
+import { Lock, Save, CheckCircle2, IndianRupee, TrendingUp, Users } from 'lucide-react';
+
+export const HostPanelPage: React.FC = () => {
+  const [pin, setPin] = useState(sessionStorage.getItem('cardcompass_host_pin') || '');
+  const [unlocked, setUnlocked] = useState(false);
+  const [cards, setCards] = useState<CreditCard[]>([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savedBanner, setSavedBanner] = useState('');
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await cardsAPI.hostVerify(pin);
+      sessionStorage.setItem('cardcompass_host_pin', pin);
+      setCards(data.cards || []);
+      setUnlocked(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Invalid Host PIN.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateLocalField = (cardId: string, field: 'totalCommission' | 'userCashbackAmount' | 'affiliateUrl', value: string) => {
+    setCards((prev) =>
+      prev.map((c) => {
+        if (c._id !== cardId) return c;
+        if (field === 'affiliateUrl') return { ...c, affiliateUrl: value };
+        return { ...c, [field]: Math.max(0, Number(value) || 0) };
+      })
+    );
+  };
+
+  const handleSaveCard = async (card: CreditCard) => {
+    setSavingId(card._id);
+    setSavedBanner('');
+    setError('');
+    try {
+      const { data } = await cardsAPI.hostUpdateCard(
+        card._id,
+        {
+          totalCommission: card.totalCommission ?? 0,
+          userCashbackAmount: card.userCashbackAmount ?? 0,
+          affiliateUrl: card.affiliateUrl || '',
+        },
+        pin
+      );
+      setCards((prev) => prev.map((c) => (c._id === card._id ? data.card : c)));
+      setSavedBanner(`Saved cashback & profit settings for ${card.cardName}!`);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update card.');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const avgUserCashback = cards.length
+    ? Math.round(cards.reduce((sum, c) => sum + (c.userCashbackAmount ?? 0), 0) / cards.length)
+    : 0;
+  const avgHostProfit = cards.length
+    ? Math.round(cards.reduce((sum, c) => sum + ((c.totalCommission ?? 0) - (c.userCashbackAmount ?? 0)), 0) / cards.length)
+    : 0;
+
+  if (!unlocked) {
+    return (
+      <DashboardLayout>
+        <div className="mx-auto mt-10 w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-900 text-white">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-navy-900">Host Control Panel</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Manage EarnKaro total payout, user cashback split, and host profit per credit card. (Default PIN: <strong>1234</strong>)
+          </p>
+
+          {error && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+
+          <form onSubmit={handleUnlock} className="mt-5 space-y-3">
+            <input
+              type="password"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="Enter Host PIN (e.g., 1234)"
+              className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-center text-sm tracking-widest focus:border-blue-500 focus:outline-none"
+              required
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 py-2.5 text-sm font-semibold text-white hover:opacity-95 transition"
+            >
+              {loading ? 'Unlocking...' : 'Open Host Panel'}
+            </button>
+          </form>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold text-navy-900">Host Cashback & Profit Manager</h1>
+            <p className="text-xs text-slate-500">
+              Adjust how much cashback goes to users vs your host profit. Users only see their User Cashback amount.
+            </p>
+          </div>
+        </div>
+
+        {/* Summary Cards */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><IndianRupee className="h-5 w-5" /></div>
+            <div><p className="text-xs text-slate-500">Active Cards</p><p className="text-xl font-extrabold text-navy-900">{cards.length}</p></div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Users className="h-5 w-5" /></div>
+            <div><p className="text-xs text-slate-500">Avg User Cashback</p><p className="text-xl font-extrabold text-emerald-700">₹{avgUserCashback}</p></div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><TrendingUp className="h-5 w-5" /></div>
+            <div><p className="text-xs text-slate-500">Avg Host Net Profit</p><p className="text-xl font-extrabold text-indigo-700">₹{avgHostProfit}</p></div>
+          </div>
+        </div>
+
+        {savedBanner && (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
+            <CheckCircle2 className="h-4 w-4" /> {savedBanner}
+          </div>
+        )}
+        {error && <div className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700">{error}</div>}
+
+        {/* Editable Cards List */}
+        <div className="space-y-3">
+          {cards.map((card) => {
+            const total = card.totalCommission ?? 0;
+            const userCut = card.userCashbackAmount ?? 0;
+            const hostProfit = total - userCut;
+            return (
+              <div key={card._id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <div className="grid gap-4 lg:grid-cols-12 items-end">
+                  <div className="lg:col-span-3">
+                    <p className="text-[11px] font-bold uppercase text-blue-600">{card.bankName}</p>
+                    <p className="text-sm font-bold text-navy-900">{card.cardName}</p>
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">EarnKaro Total (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={total}
+                      onChange={(e) => updateLocalField(card._id, 'totalCommission', e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">User Cashback (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={userCut}
+                      onChange={(e) => updateLocalField(card._id, 'userCashbackAmount', e.target.value)}
+                      className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 px-3 py-2 text-xs font-bold text-emerald-800"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Host Profit (₹)</label>
+                    <div className={`rounded-xl px-3 py-2 text-xs font-extrabold border ${hostProfit >= 0 ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                      ₹{hostProfit}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Apply URL</label>
+                    <input
+                      type="text"
+                      value={card.affiliateUrl || ''}
+                      onChange={(e) => updateLocalField(card._id, 'affiliateUrl', e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+
+                  <div className="lg:col-span-1">
+                    <button
+                      onClick={() => handleSaveCard(card)}
+                      disabled={savingId === card._id}
+                      className="w-full inline-flex items-center justify-center gap-1 rounded-xl bg-navy-900 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50 transition"
+                    >
+                      <Save className="h-3.5 w-3.5" /> {savingId === card._id ? '...' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+=====FILE: frontend/src/App.tsx=====
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppProvider } from './context/AppContext';
+
+import { LandingPage } from './pages/LandingPage';
+import { DashboardHomePage } from './pages/DashboardHomePage';
+import { AIAssistantPage } from './pages/AIAssistantPage';
+import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
+import { RecommendationsPage } from './pages/RecommendationsPage';
+import { CompareCardsPage } from './pages/CompareCardsPage';
+import { SavedCardsPage } from './pages/SavedCardsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AICardFinderPage } from './pages/AICardFinderPage';
+import { EligibilityPage } from './pages/EligibilityPage';
+import { HostPanelPage } from './pages/HostPanelPage';
+
+const AppRoutes: React.FC = () => {
+  const { loading } = useAuth();
+  const location = useLocation();
+
+  if (loading && location.pathname !== '/') {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">Loading CardCompass Dashboard...</div>;
+  }
+
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/dashboard" element={<AIAssistantPage />} />
+      <Route path="/assistant" element={<AIAssistantPage />} />
+      <Route path="/overview" element={<DashboardHomePage />} />
+      <Route path="/explore" element={<ExploreCategoriesPage />} />
+      <Route path="/eligibility" element={<EligibilityPage />} />
+      <Route path="/recommendations" element={<RecommendationsPage />} />
+      <Route path="/compare" element={<CompareCardsPage />} />
+      <Route path="/finder" element={<AICardFinderPage />} />
+      <Route path="/saved" element={<SavedCardsPage />} />
+      <Route path="/profile" element={<ProfilePage />} />
+      <Route path="/host" element={<HostPanelPage />} />
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AppProvider>
+    </AuthProvider>
+  );
+}
+
+=====FILE: frontend/src/components/DashboardLayout.tsx=====
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Bot, Compass, GitCompare, Bookmark, User, Award, Menu, X,
+  ShieldCheck, LayoutGrid, Home, Search, MessageSquare, ChevronRight, Sliders, CheckCircle2, Lock,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useApp } from '../context/AppContext';
+import { aiAPI } from '../services/api';
+import { Conversation } from '../types';
+
+const navItems = [
+  { path: '/dashboard', label: 'AI Assistant', icon: Bot },
+  { path: '/overview', label: 'Categories & Tools', icon: Home },
+  { path: '/eligibility', label: 'Eligibility Checker', icon: CheckCircle2 },
+  { path: '/finder', label: 'Card Finder', icon: Search },
+  { path: '/explore', label: 'Explore Categories', icon: LayoutGrid },
+  { path: '/recommendations', label: 'Recommendations', icon: Award },
+  { path: '/compare', label: 'Compare Cards', icon: GitCompare },
+  { path: '/saved', label: 'Saved Cards', icon: Bookmark },
+  { path: '/profile', label: 'Profile & Prefs', icon: User },
+];
+
+export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, token } = useAuth();
+  const { compareList } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [recentChats, setRecentChats] = useState<Conversation[]>([]);
+
+  useEffect(() => {
+    if (drawerOpen && token) {
+      aiAPI.getHistory().then((res) => setRecentChats((res.data.conversations || []).slice(0, 12))).catch(() => {});
+    }
+  }, [drawerOpen, token]);
+
+  const initials = (user?.fullName || 'CC')
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open Menu"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-navy-900 hover:bg-slate-100 transition shadow-sm"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <Link to="/dashboard" className="flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-navy-900 to-blue-700 text-white">
+                <Compass className="h-4 w-4" />
+              </div>
+              <span className="text-base font-extrabold text-navy-900">CardCompass</span>
+            </Link>
+          </div>
+
+          <button
+            onClick={() => setDrawerOpen(true)}
+            title="Open Menu & Profile"
+            className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-navy-900 hover:bg-slate-100 transition"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-navy-900 to-blue-700 text-[11px] font-bold text-white">
+              {initials}
+            </span>
+            <span className="hidden sm:inline pr-1">{user?.fullName?.split(' ')[0] || 'Menu'}</span>
+          </button>
+        </div>
+      </header>
+
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} />
+
+          <aside className="relative z-10 flex w-80 max-w-[85vw] flex-col bg-navy-900 text-slate-200 shadow-2xl overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
+                  <Compass className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-base font-bold text-white leading-none">CardCompass</p>
+                  <p className="text-[11px] text-blue-300 mt-0.5">Credit Card Guide</p>
+                </div>
+              </div>
+              <button onClick={() => setDrawerOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {user && (
+              <div className="m-4 rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 text-sm font-bold text-white">
+                    {initials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">{user.fullName}</p>
+                    <p className="text-xs text-slate-400 truncate">{user.email}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 font-semibold text-blue-200">
+                    Fee: {user.preferences?.annualFeePreference || 'Any'}
+                  </span>
+                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-200">
+                    Saved: {user.savedCards?.length || 0}
+                  </span>
+                  <span className="rounded-full bg-indigo-500/20 px-2.5 py-0.5 font-semibold text-indigo-200">
+                    Compare: {compareList.length}
+                  </span>
+                </div>
+                <Link
+                  to="/profile"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition"
+                >
+                  <span className="inline-flex items-center gap-1.5"><Sliders className="h-3.5 w-3.5" /> Edit Preferences</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
+
+            <div className="px-3 space-y-1">
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pages</p>
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  location.pathname === item.path ||
+                  (item.path === '/dashboard' && location.pathname === '/assistant');
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setDrawerOpen(false)}
+                    className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                      active ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3"><Icon className="h-4 w-4" />{item.label}</span>
+                    {item.path === '/compare' && compareList.length > 0 && (
+                      <span className="rounded-full bg-blue-400/25 px-2 py-0.5 text-xs font-bold text-blue-200">{compareList.length}</span>
+                    )}
+                    {item.path === '/saved' && (user?.savedCards?.length || 0) > 0 && (
+                      <span className="rounded-full bg-emerald-400/25 px-2 py-0.5 text-xs font-bold text-emerald-200">{user?.savedCards?.length}</span>
+                    )}
+                  </Link>
+                );
+              })}
+
+              <Link
+                to="/host"
+                onClick={() => setDrawerOpen(false)}
+                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  location.pathname === '/host' ? 'bg-amber-600 text-white' : 'text-amber-300 hover:bg-white/10'
+                }`}
+              >
+                <Lock className="h-4 w-4" /> Host Cashback Panel
+              </Link>
+            </div>
+
+            <div className="mt-5 px-4">
+              <p className="pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Recent Chat History</p>
+              <div className="space-y-1.5">
+                {recentChats.length === 0 ? (
+                  <p className="text-xs text-slate-400">No recent conversations yet.</p>
+                ) : (
+                  recentChats.map((c) => (
+                    <button
+                      key={c._id}
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        navigate(`/dashboard?conv=${c._id}`);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-left text-xs text-slate-200 hover:bg-white/10 transition"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 shrink-0 text-blue-300" />
+                      <span className="truncate">{c.title}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="mt-auto p-4 border-t border-white/10">
+              <div className="rounded-xl bg-white/5 p-3 text-[11px] text-slate-300 flex items-start gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>Credit cards only. Never share card numbers, CVV, PIN, or OTP.</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto flex flex-col">{children}</main>
+    </div>
+  );
+};
