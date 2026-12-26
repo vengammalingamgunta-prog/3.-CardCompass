@@ -18,6 +18,25 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 
+const FALLBACK_AFFILIATE_LINKS: Record<string, string> = {
+  'federal-scapia': 'https://linkzip.in/efk86q',
+  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
+  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
+  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
+  'sbi-flipkart': 'https://linkzip.in/e91df7',
+  'sbi-cashback-card': 'https://linkzip.in/92gv00',
+  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
+  'indusind-tiger': 'https://linkzip.in/qg5719',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
+};
+
 export const RecommendationCard: React.FC<{
   card: CreditCard;
   rank?: number;
@@ -33,7 +52,9 @@ export const RecommendationCard: React.FC<{
   const [salary, setSalary] = useState(30000);
   const [eligChecked, setEligChecked] = useState(false);
 
+  const applyAffiliateUrl = card.affiliateUrl || FALLBACK_AFFILIATE_LINKS[card.slug] || null;
   const userCashback = typeof card.userCashbackAmount === 'number' ? card.userCashbackAmount : 0;
+
   const minAge = card.minAge ?? 21;
   const maxAge = card.maxAge ?? 65;
   const minSal = card.minSalaryNumeric ?? 0;
@@ -241,7 +262,6 @@ export const RecommendationCard: React.FC<{
             )}
           </div>
 
-          {/* Every Card's Apply Now Opens the WhatsApp + OTP Offer Page (/apply/:slug) */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
             <span className="text-[11px]">Verified: {card.lastVerifiedDate}</span>
             <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
@@ -253,12 +273,14 @@ export const RecommendationCard: React.FC<{
               >
                 Official Bank Page <ExternalLink className="h-3.5 w-3.5" />
               </a>
-              <Link
-                to={`/apply/${card.slug}`}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 transition"
-              >
-                Apply Now <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
+              {applyAffiliateUrl && (
+                <Link
+                  to={`/apply/${card.slug}`}
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-navy-900 to-blue-700 px-4 py-2 font-semibold text-white shadow-sm hover:opacity-95 transition"
+                >
+                  Apply Now <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
             </div>
           </div>
         </div>

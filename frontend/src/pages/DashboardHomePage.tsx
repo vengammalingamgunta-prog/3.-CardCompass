@@ -7,17 +7,17 @@ import { cardsAPI } from '../services/api';
 import { CreditCard, CardCategory } from '../types';
 import { CreditCardVisual } from '../components/CreditCardVisual';
 import {
-  Search, LayoutGrid, Award, GitCompare, Bookmark, User,
+  Search, LayoutGrid, Award, GitCompare, Bookmark, CheckCircle2,
   Plane, Percent, Gift, ShoppingBag, Fuel, Sparkles, Utensils, BadgeCheck, ArrowRight,
 } from 'lucide-react';
 
 const FEATURE_BLOCKS = [
+  { title: 'Eligibility Checker', desc: 'Check cards matching your age, salary & CIBIL score.', path: '/eligibility', icon: CheckCircle2, badge: 'Instant', accent: 'from-slate-700 to-navy-900' },
   { title: 'Card Finder', desc: 'Describe your lifestyle in plain words to find top matches.', path: '/finder', icon: Search, badge: 'Quick Match', accent: 'from-sky-600 to-blue-700' },
   { title: 'Explore Categories', desc: 'Browse all 8 credit card categories & issuer perks.', path: '/explore', icon: LayoutGrid, badge: '8 Categories', accent: 'from-indigo-600 to-purple-600' },
   { title: 'Recommendations', desc: 'View ranked cards with transparent match scores.', path: '/recommendations', icon: Award, badge: 'Ranked', accent: 'from-emerald-600 to-teal-600' },
   { title: 'Compare Cards', desc: 'Side-by-side table of fees, rewards, lounge & forex.', path: '/compare', icon: GitCompare, badge: 'Up to 4', accent: 'from-violet-600 to-indigo-700' },
   { title: 'Saved Cards', desc: 'Access your shortlisted cards anytime.', path: '/saved', icon: Bookmark, badge: 'Shortlist', accent: 'from-amber-600 to-orange-600' },
-  { title: 'Profile & Prefs', desc: 'Set annual fee budget, travel & shopping habits.', path: '/profile', icon: User, badge: 'Settings', accent: 'from-slate-700 to-navy-900' },
 ];
 
 const CATEGORIES: { name: CardCategory; desc: string; icon: React.ComponentType<any>; color: string }[] = [
@@ -47,10 +47,8 @@ export const DashboardHomePage: React.FC = () => {
         <div className="rounded-3xl bg-gradient-to-br from-navy-900 via-blue-900 to-indigo-900 p-6 sm:p-8 text-white shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-300">CardCompass Dashboard</p>
-              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold">
-                Welcome back, {user?.fullName?.split(' ')[0] || 'Member'} 👋
-              </h1>
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-300">CardCompass Overview</p>
+              <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold">Credit Card Categories &amp; Tools</h1>
               <p className="mt-2 text-sm text-blue-100 max-w-xl">
                 Choose a tool below or pick any credit card category to discover, compare, and save the best card for your lifestyle.
               </p>
@@ -68,10 +66,9 @@ export const DashboardHomePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Clean 3x2 Feature Blocks Grid */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-navy-900">Quick Tools & Pages</h2>
+            <h2 className="text-xl font-bold text-navy-900">Quick Tools &amp; Pages</h2>
             <span className="text-xs font-medium text-slate-500">Click any block to open</span>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -102,7 +99,6 @@ export const DashboardHomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* All 8 Credit Card Categories */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <div>

@@ -4,7 +4,7 @@ const { scoreCardForPreferences } = require('../utils/scoringEngine');
 
 const otpStore = new Map();
 
-const LINKZIP_OVERRIDE_BY_SLUG = {
+const FALLBACK_AFFILIATE_URLS = {
   'federal-scapia': 'https://linkzip.in/efk86q',
   'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
   'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
@@ -13,6 +13,14 @@ const LINKZIP_OVERRIDE_BY_SLUG = {
   'sbi-cashback-card': 'https://linkzip.in/92gv00',
   'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
   'indusind-tiger': 'https://linkzip.in/qg5719',
+  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
+  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
+  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
+  'idfc-first-power': 'https://bitli.in/SbafXXK',
+  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
+  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
+  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
+  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
 };
 
 const sanitizeForPublicUser = (card) => {
@@ -72,7 +80,7 @@ exports.sendApplyOtp = async (req, res, next) => {
     res.json({
       success: true,
       demoOtp: code,
-      notice: `Demo OTP Mode (No live WhatsApp/SMS API connected): Your verification OTP is ${code}`,
+      notice: `Your OTP is ${code} (Demo Mode — enter this 4-digit code below to continue)`,
     });
   } catch (error) { next(error); }
 };
@@ -109,15 +117,8 @@ exports.verifyApplyOtpAndTrack = async (req, res, next) => {
       status: 'Pending',
     });
 
-    const redirectUrl = card.affiliateUrl && !card.affiliateUrl.includes('bitli.in')
-      ? card.affiliateUrl
-      : (LINKZIP_OVERRIDE_BY_SLUG[card.slug] || card.affiliateUrl || card.officialUrl);
-
-    res.json({
-      success: true,
-      application: app,
-      redirectUrl,
-    });
+    const redirectUrl = card.affiliateUrl || FALLBACK_AFFILIATE_URLS[card.slug] || card.officialUrl;
+    res.json({ success: true, application: app, redirectUrl });
   } catch (error) { next(error); }
 };
 
@@ -177,7 +178,7 @@ exports.trackApplyClick = async (req, res, next) => {
       cardName: card.cardName,
       bankName: card.bankName,
       applicantLabel: req.body?.applicantLabel || 'Website Visitor',
-      affiliateNetwork: 'ProfitShare',
+      affiliateNetwork: 'LinkZip / ProfitShare',
       totalCommission: total,
       userCashbackAmount: userCut,
       hostProfit: total - userCut,
@@ -258,7 +259,7 @@ exports.hostAddManualPurchase = async (req, res, next) => {
       cardName: card.cardName,
       bankName: card.bankName,
       applicantLabel: (applicantLabel && applicantLabel.trim()) || 'ProfitShare Order',
-      affiliateNetwork: 'ProfitShare',
+      affiliateNetwork: 'LinkZip / ProfitShare',
       totalCommission: total,
       userCashbackAmount: userCut,
       hostProfit: total - userCut,

@@ -10,7 +10,6 @@ import { ExploreCategoriesPage } from './pages/ExploreCategoriesPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
 import { CompareCardsPage } from './pages/CompareCardsPage';
 import { SavedCardsPage } from './pages/SavedCardsPage';
-import { ProfilePage } from './pages/ProfilePage';
 import { AICardFinderPage } from './pages/AICardFinderPage';
 import { EligibilityPage } from './pages/EligibilityPage';
 import { HostPanelPage } from './pages/HostPanelPage';
@@ -36,7 +35,6 @@ const AppRoutes: React.FC = () => {
       <Route path="/compare" element={<CompareCardsPage />} />
       <Route path="/finder" element={<AICardFinderPage />} />
       <Route path="/saved" element={<SavedCardsPage />} />
-      <Route path="/profile" element={<ProfilePage />} />
       <Route path="/host" element={<HostPanelPage />} />
       <Route path="/apply/:slug" element={<CardOfferPage />} />
 

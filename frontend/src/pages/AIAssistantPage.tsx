@@ -42,7 +42,6 @@ export const AIAssistantPage: React.FC = () => {
   const [error, setError] = useState('');
   const [selectedCard, setSelectedCard] = useState<CreditCard | null>(null);
 
-  // Voice Input & Read-Aloud states
   const [isListening, setIsListening] = useState(false);
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
 
@@ -50,8 +49,16 @@ export const AIAssistantPage: React.FC = () => {
   const recognitionRef = useRef<any>(null);
   const baseInputRef = useRef<string>('');
 
+  // Always start fresh on page load / refresh unless ?conv=<id> is explicitly selected from history
   useEffect(() => {
-    loadConversation();
+    const requestedId = searchParams.get('conv');
+    if (requestedId) {
+      loadSpecificConversation(requestedId);
+    } else {
+      setActiveConvId(undefined);
+      setMessages([]);
+      setError('');
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -67,22 +74,14 @@ export const AIAssistantPage: React.FC = () => {
     };
   }, []);
 
-  const loadConversation = async () => {
+  const loadSpecificConversation = async (requestedId: string) => {
     try {
       const { data } = await aiAPI.getHistory();
       const convs: Conversation[] = data.conversations || [];
-      const requestedId = searchParams.get('conv');
-      if (requestedId) {
-        const found = convs.find((c) => c._id === requestedId);
-        if (found) {
-          setActiveConvId(found._id);
-          setMessages(found.messages);
-          return;
-        }
-      }
-      if (convs.length > 0 && !activeConvId) {
-        setActiveConvId(convs[0]._id);
-        setMessages(convs[0].messages);
+      const found = convs.find((c) => c._id === requestedId);
+      if (found) {
+        setActiveConvId(found._id);
+        setMessages(found.messages);
       }
     } catch {}
   };
@@ -201,7 +200,6 @@ export const AIAssistantPage: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-between min-h-[calc(100vh-8rem)]">
-        {/* Top Action Strip */}
         <div className="flex items-center justify-between pb-3">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-navy-900 text-white">
@@ -228,7 +226,6 @@ export const AIAssistantPage: React.FC = () => {
           </div>
         </div>
 
-        {/* ChatGPT-Style Conversation Stream */}
         <div className="flex-1 overflow-y-auto py-4 space-y-6">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center space-y-8">
@@ -340,7 +337,6 @@ export const AIAssistantPage: React.FC = () => {
           <div ref={bottomRef} />
         </div>
 
-        {/* Sticky Bottom ChatGPT-Style Prompt Bar with Voice Mic */}
         <div className="sticky bottom-0 bg-slate-50/90 backdrop-blur-md pt-3 pb-2">
           {isListening && (
             <div className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold text-rose-600">

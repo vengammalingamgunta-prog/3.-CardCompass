@@ -6,7 +6,6 @@ import { CreditCard } from '../types';
 import { CreditCardVisual } from '../components/CreditCardVisual';
 import {
   ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -17,26 +16,8 @@ import {
   Gift,
   Coins,
   BadgeCheck,
+  ExternalLink,
 } from 'lucide-react';
-
-const LINKZIP_AND_AFFILIATE_FALLBACKS: Record<string, string> = {
-  'federal-scapia': 'https://linkzip.in/efk86q',
-  'hdfc-shoppers-stop': 'https://linkzip.in/w3akdu',
-  'bpcl-sbi-card': 'https://linkzip.in/r3b2as',
-  'hdfc-swiggy-ornge': 'https://linkzip.in/buyw63',
-  'sbi-flipkart': 'https://linkzip.in/e91df7',
-  'sbi-cashback-card': 'https://linkzip.in/92gv00',
-  'hdfc-regalia-gold': 'https://linkzip.in/k9dba6',
-  'indusind-tiger': 'https://linkzip.in/qg5719',
-  'hdfc-millennia': 'https://bitli.in/nb8lqjI',
-  'hsbc-live-plus': 'https://bitli.in/gd8cahh',
-  'bpcl-sbi-octane': 'https://bitli.in/cu7FtQw',
-  'hdfc-pixel-play': 'https://bitli.in/8Aq5txz',
-  'hdfc-upi-rupay': 'https://bitli.in/Ug2j2tp',
-  'idfc-first-power': 'https://bitli.in/SbafXXK',
-  'idfc-first-power-plus': 'https://bitli.in/zCfxn9m',
-  'idfc-first-millennia': 'https://bitli.in/gi8Dc1U',
-};
 
 const isMeaningful = (val?: string) =>
   Boolean(val && val !== 'Not verified' && !val.toLowerCase().startsWith('none') && !val.toLowerCase().startsWith('not applicable'));
@@ -94,15 +75,13 @@ export const CardOfferPage: React.FC = () => {
     setBusy(true);
     try {
       const { data } = await cardsAPI.verifyApplyOtp(slug, phone, otp);
-      const targetUrl =
-        data.redirectUrl ||
-        card?.affiliateUrl ||
-        LINKZIP_AND_AFFILIATE_FALLBACKS[slug] ||
-        card?.officialUrl ||
-        '';
-      setVerifiedUrl(targetUrl);
+      const targetUrl = data.redirectUrl || card?.affiliateUrl || card?.officialUrl || '';
       if (targetUrl) {
-        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        setVerifiedUrl(targetUrl);
+        const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          window.location.assign(targetUrl);
+        }
       }
     } catch (err: any) {
       setError(err.response?.data?.message || 'Invalid OTP.');
@@ -193,19 +172,20 @@ export const CardOfferPage: React.FC = () => {
 
           <div className="border-t border-slate-100 bg-slate-50/70 p-6 space-y-4">
             {error && <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs font-medium text-rose-700">{error}</div>}
-            {demoNotice && !verifiedUrl && <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-800">{demoNotice}</div>}
+            {demoNotice && !verifiedUrl && (
+              <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs font-semibold text-blue-800">{demoNotice}</div>
+            )}
 
             {verifiedUrl ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center space-y-3">
-                <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
-                <p className="text-sm font-bold text-emerald-900">OTP Verified! Your ₹{userCashback} Cashback tracking is linked to +91 {phone}.</p>
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center space-y-3">
+                <p className="text-sm font-bold text-emerald-900">OTP Verified! Redirecting to {card.cardName}...</p>
                 <a
                   href={verifiedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3.5 px-5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700 transition"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
                 >
-                  Open {card.cardName} Application Page <ArrowUpRight className="h-4 w-4" />
+                  Open Application Page <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
             ) : !otpSent ? (
@@ -359,14 +339,6 @@ export const CardOfferPage: React.FC = () => {
               <div>
                 <p className="font-bold text-navy-900 mb-1">Documents Needed</p>
                 <p>{card.documentsRequired || 'PAN Card, Aadhaar / Address Proof, Income Proof, Photograph'}</p>
-              </div>
-
-              <div>
-                <p className="font-bold text-navy-900 mb-1">How to Avail the Offer</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Verify your mobile number above to be redirected to the partner application page.</li>
-                  <li>Complete the application in the same browser session without switching apps.</li>
-                </ul>
               </div>
 
               <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100 flex items-center gap-2 text-[11px] text-slate-600">
